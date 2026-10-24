@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using AetherLove.Shared.Arcade;
 using AetherOS.PetKit.Engine;
 using AetherOS.Sdk;
@@ -17,7 +18,8 @@ internal readonly struct GameStage(
     string assetRoot,
     bool reduceMotion,
     bool inputActive,
-    Action<GameSound> sound)
+    Action<GameSound> sound,
+    bool countdown = false)
 {
     public System.Numerics.Vector2 Origin { get; } = origin;
 
@@ -40,6 +42,11 @@ internal readonly struct GameStage(
     /// <summary>Say what happened; <see cref="GameSounds"/> owns the file and the level, the screen owns
     /// the mute, and the audio capability owns whether anything is audible at all.</summary>
     public Action<GameSound> Sound { get; } = sound;
+
+    /// <summary>True while the screen's 3-2-1 is up. A game that asked for a respawn keeps receiving
+    /// real time and input through it, so the player can reposition, and resumes on the first frame
+    /// this is false again.</summary>
+    public bool Countdown { get; } = countdown;
 }
 
 /// <summary>One of the companion's minigames. The screen owns the phases around a run (countdown, pause,
@@ -55,6 +62,15 @@ internal interface IPetGame
     int Metric1 { get; }
 
     int Metric2 { get; }
+
+    /// <summary>True when the game wants the screen to run its 3-2-1 again mid-run, after a lost life.
+    /// The screen keeps drawing the game with real time while the countdown is up; the game clears the
+    /// flag when the countdown ends.</summary>
+    bool RespawnPending => false;
+
+    /// <summary>Lines the results page lists under the score, label and value, for a game with more to
+    /// say than one number. Empty by default.</summary>
+    IReadOnlyList<(string Label, string Value)> ResultLines(OsAppContext ctx) => [];
 
     void Reset(Random rng);
 

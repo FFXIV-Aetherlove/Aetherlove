@@ -20,11 +20,11 @@ internal static class OnboardingDe
         ["onboarding.header_all_set"] = "Alles bereit!",
         ["onboarding.header_default"] = "AetherLove",
 
-        ["onboarding.back"] = "← Zurück",
+        ["onboarding.back"] = "Zurück",
         ["onboarding.saving"] = "Wird gespeichert…",
-        ["onboarding.start_swiping"] = "Los geht's →",
-        ["onboarding.finish"] = "Fertig →",
-        ["onboarding.retry"] = "Erneut versuchen →",
+        ["onboarding.start_swiping"] = "Los geht's",
+        ["onboarding.finish"] = "Fertig",
+        ["onboarding.retry"] = "Erneut versuchen",
         ["onboarding.next"] = "Weiter",
         ["onboarding.could_not_assemble"] = "{0} konnte nicht zusammengestellt werden: {1}",
         ["onboarding.select_photo"] = "Foto auswählen",
@@ -38,7 +38,7 @@ internal static class OnboardingDe
         ["onboarding.how1_title"] = "Erstelle dein Profil",
         ["onboarding.how1_body"] = "Erzähl uns von deinem Charakter: deine Rasse, dein Server, deine Sprachen und wonach du suchst. Lade ein Porträtfoto hoch. Das ist deine Visitenkarte.",
         ["onboarding.how2_title"] = "Durchstöbere den Stapel",
-        ["onboarding.how2_body"] = "Jedes Mal, wenn du den Stapel öffnest, siehst du eine Reihe Profilkarten. Wische nach rechts (oder tippe ♥), um Interesse zu zeigen. Wische nach links (oder tippe X), um zu passen.",
+        ["onboarding.how2_body"] = "Jedes Mal, wenn du den Stapel öffnest, siehst du eine Reihe Profilkarten. Wische nach rechts (oder tippe auf das Herz), um Interesse zu zeigen. Wische nach links (oder tippe X), um zu passen.",
         ["onboarding.how3_title"] = "Lege deine Einstellungen fest",
         ["onboarding.how3_body"] = "Wähle die Rasse, Region, Sprachen und Interessen, die du dir bei einem Match wünschst. Je genauer du bist, desto besser sind die Matches, die dir angezeigt werden.",
         ["onboarding.how4_title"] = "Match!",
@@ -308,10 +308,10 @@ internal static class OnboardingDe
         ["onboarding.finished_verification_body"] = "Dein Profil wird innerhalb von 24 Stunden von unserem Moderationsteam überprüft. Während dieser Zeit ist dein Profil voll aktiv: Du kannst sofort stöbern, matchen und chatten.",
         ["onboarding.finished_verification_note"] = "Wir melden uns nur, wenn es ein Problem mit deinem Profil oder deinen Bildern gibt.",
         ["onboarding.finished_swiping_heading"] = "Los geht's",
-        ["onboarding.finished_swiping_body"] = "Geh zum Stapel, um Profile zu durchstöbern. Tippe auf ♥ bei jemandem, der dich interessiert. Wenn er ebenfalls ♥ tippt, ist es ein Match! Ein privater Chat öffnet sich automatisch.",
+        ["onboarding.finished_swiping_body"] = "Geh zum Stapel, um Profile zu durchstöbern. Tippe bei jemandem, der dich interessiert, auf das Herz. Wenn die Person auch auf das Herz tippt, ist es ein Match! Ein privater Chat öffnet sich automatisch.",
         ["onboarding.finished_rejected_heading"] = "Falls ein Bild abgelehnt wird",
         ["onboarding.finished_rejected_body"] = "Falls eines deiner Bilder bei der Überprüfung gegen unsere Richtlinien verstößt, erhältst du eine Benachrichtigung. Das Bild wird entfernt und du wirst gebeten, es zu ersetzen. Dein Profil bleibt in der Zwischenzeit aktiv.",
-        ["onboarding.finished_good_luck"] = "Viel Glück da draußen. AetherLove drückt dir die Daumen! ♥",
+        ["onboarding.finished_good_luck"] = "Viel Glück da draußen. AetherLove drückt dir die Daumen!",
 
         // Step 10 - Preferences
         ["onboarding.prefs_intro"] = "Mach AetherLove zu deinem: Wähle ein Farbschema und eine Telefongröße. Du kannst beides jederzeit in den Einstellungen ändern.",
@@ -360,5 +360,8 @@ internal static class OnboardingDe
         ["onboarding.hero_done_sub"] = "Dein Profil ist fertig. Zeit zum Swipen.",
         ["onboarding.opt_section_favourites"] = "FFXIV-Favoriten",
         ["onboarding.opt_section_availability"] = "Wann du online bist",
+
+        // added after update 2.8.0.0
+        ["onboarding.opt_fav_book"] = "Lieblingsbuch",
     };
 }

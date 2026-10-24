@@ -381,6 +381,7 @@ internal sealed class SparksScreen
         SparkAction.AdminAdjust => FontAwesomeIcon.Wrench,
         SparkAction.StaffGift => FontAwesomeIcon.Gift,
         SparkAction.StaffCorrection => FontAwesomeIcon.Undo,
+        SparkAction.PollVote => FontAwesomeIcon.Poll,
         _ => FontAwesomeIcon.Question,
     };
 
@@ -419,6 +420,7 @@ internal sealed class SparksScreen
         SparkAction.StaffGift => Loc.T("os.wallet_action_staff_gift"),
         SparkAction.StaffCorrection => Loc.T("os.wallet_action_staff_correction"),
         SparkAction.StarlightCup => Loc.T("os.wallet_action_starlight_cup"),
+        SparkAction.PollVote => Loc.T("os.wallet_action_poll_vote"),
         _ => Loc.T("os.wallet_action_unknown"),
     };
 

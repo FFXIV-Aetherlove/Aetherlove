@@ -59,6 +59,32 @@ internal enum GameSound
 
     /// <summary>Lumi-Link: the creature pleased with a cascade.</summary>
     Chirp,
+
+    /// <summary>Booper: a group popped, deeper the bigger it was. <see cref="Boop0"/> is three Lumis,
+    /// <see cref="Boop4"/> fourteen or more; the game picks by group size.</summary>
+    Boop0,
+    Boop1,
+    Boop2,
+    Boop3,
+    Boop4,
+
+    /// <summary>Booper: the creature sneezing the board into clusters, voiced by its own response call.</summary>
+    Sneeze,
+
+    /// <summary>Plummet: a pass within a whisker of something that could have hurt.</summary>
+    Whoosh,
+
+    /// <summary>Plummet: a heart lost.</summary>
+    Bonk,
+
+    /// <summary>Plummet: a balloon or the water bubble going.</summary>
+    Pop,
+
+    /// <summary>Plummet: the chute tearing.</summary>
+    Tear,
+
+    /// <summary>Plummet: the element power fired, voiced by the creature's own call.</summary>
+    Power,
 }
 
 internal static class GameSounds
@@ -85,8 +111,33 @@ internal static class GameSounds
 
     private static float Semitones(int n) => MathF.Pow(2f, n / 12f);
 
-    public static void Play(IAudioPlayer audio, string folder, GameSound sound)
+    /// <summary>Booper's three pops, cut from one recording and ordered light to deep. Five size buckets
+    /// ride on them: the two biggest reuse the deepest pop pitched down, so a wall of Lumis lands with a
+    /// thud the small ones never make. Until the files land in the sfx pack the ding stands in, pitched
+    /// down by bucket, so the game is playable before its audio ships.</summary>
+    private static readonly string[] BoopFiles = ["boop_1.ogg", "boop_2.ogg", "boop_3.ogg", "boop_3.ogg", "boop_3.ogg"];
+    private static readonly float[] BoopPitch = [1f, 1f, 1f, 0.85f, 0.72f];
+    private static readonly float[] BoopStandInPitch = [1f, 0.85f, 0.7f, 0.58f, 0.48f];
+
+    /// <summary>Plays one sound at its own level scaled by <paramref name="volume"/>, the games' bar (0 to 1),
+    /// so every effect in every game follows the same slider as the music.</summary>
+    public static void Play(IAudioPlayer audio, string folder, GameSound sound, float volume = 1f)
     {
+        volume = Math.Clamp(volume, 0f, 1f);
+        if (sound is >= GameSound.Boop0 and <= GameSound.Boop4)
+        {
+            var bucket = sound - GameSound.Boop0;
+            var boopLevel = (0.35f + (0.05f * bucket)) * volume;
+            if (File.Exists(Path.Combine(folder, BoopFiles[bucket])))
+            {
+                audio.Play(Path.Combine(folder, BoopFiles[bucket]), boopLevel, BoopPitch[bucket]);
+            }
+            else
+            {
+                audio.Play(Path.Combine(folder, CrystalFile), boopLevel, BoopStandInPitch[bucket]);
+            }
+            return;
+        }
         var (file, level, pitch) = sound switch
         {
             GameSound.Crystal => (CrystalFile, CrystalLevel, 1f),
@@ -105,8 +156,14 @@ internal static class GameSounds
             GameSound.LevelUp => (ResponseFile, 0.45f, 1f),
             GameSound.Tick => (CrystalFile, 0.18f, 2f),
             GameSound.Chirp => (ChirpFile, 0.4f, 1f),
+            GameSound.Sneeze => (ResponseFile, 0.5f, 1f),
+            GameSound.Whoosh => (JumpFile, 0.28f, 1.55f),
+            GameSound.Bonk => (ThudFile, 0.4f, 0.8f),
+            GameSound.Pop => (ThudFile, 0.3f, 1.7f),
+            GameSound.Tear => (ThudFile, 0.35f, 0.6f),
+            GameSound.Power => (ResponseFile, 0.45f, 1.1f),
             _ => (JumpFile, JumpLevel, 1f),
         };
-        audio.Play(Path.Combine(folder, file), level, pitch);
+        audio.Play(Path.Combine(folder, file), level * volume, pitch);
     }
 }

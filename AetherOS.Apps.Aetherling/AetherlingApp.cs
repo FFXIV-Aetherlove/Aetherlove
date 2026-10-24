@@ -7,7 +7,9 @@ using System.Threading.Tasks;
 using AetherLove.Services.Localization;
 using AetherLove.Shared.Aetherling;
 using AetherLove.Shared.Assets;
+using AetherLove;
 using AetherOS.PetKit.Engine;
+using AetherOS.PetKit.Rendering;
 using AetherOS.Apps.Aetherling.Screens;
 using AetherOS.Apps.Aetherling.Ui;
 using AetherLove.UI;
@@ -58,8 +60,8 @@ public sealed class AetherlingApp : IAetherApp
     private const string LearnsEmotesKey = "learnsEmotes";
     private const string WorldGlyphsKey = "worldGlyphs";
 
-    private static readonly Vector4 TileTopColor = new(0.10f, 0.14f, 0.26f, 1f);
-    private static readonly Vector4 TileBottomColor = new(0.04f, 0.05f, 0.10f, 1f);
+    internal static readonly Vector4 TileTopColor = new(0.10f, 0.14f, 0.26f, 1f);
+    internal static readonly Vector4 TileBottomColor = new(0.04f, 0.05f, 0.10f, 1f);
 
     private enum View { Adopt, Core, Pet, Onboarding, PetAbout, Unlocks, PetSettings, Wardrobe, Emotes, Games }
 
@@ -69,6 +71,7 @@ public sealed class AetherlingApp : IAetherApp
     private readonly IAppCapabilities _caps;
     private readonly IAppStorage _storage;
     private readonly PetRuntime _runtime = new();
+    private readonly PetIconBaker _iconBaker;
     private readonly PetLiveliness _liveliness;
     private readonly AdoptScreen _adopt;
     private readonly CoreScreen _core;
@@ -246,6 +249,8 @@ public sealed class AetherlingApp : IAetherApp
         _host.PetRenderer = renderer;
         _floating.AssetsReady = () => _caps.Assets.IsReady(AssetPacks.Aetherling)
             && _caps.Assets.IsReady(AssetPacks.AetherlingAccessories);
+        _iconBaker = new PetIconBaker(host, _floating.AssetsReady);
+        PetFrameCompositor.OnError = (ex, what) => UiHost.Log.Warning(ex, "[Aetherling] {What}", what);
         _caps.Assets.PackReady += pack =>
         {
             if (pack is not (AssetPacks.Aetherling or AssetPacks.AetherlingAccessories))
@@ -255,6 +260,7 @@ public sealed class AetherlingApp : IAetherApp
             _runtime.ReloadCatalogue();
             renderer.ReloadCatalogue();
             _floating.ReloadCatalogue();
+            _iconBaker.ReloadCatalogue();
         };
     }
 
@@ -283,9 +289,20 @@ public sealed class AetherlingApp : IAetherApp
 
     public FontAwesomeIcon Icon => FontAwesomeIcon.Gem;
 
-    /// <summary>The crystal until this account has broken it, then the creature it became.</summary>
-    public ImTextureID? TileImage =>
-        AppIcons.Tile(_host.Snapshot is { Adult: not null } ? HatchedIconId : CoreIconId);
+    /// <summary>The crystal until this account has broken it, then a baked still of its own creature,
+    /// falling back to the shipped picture until one exists.</summary>
+    public ImTextureID? TileImage
+    {
+        get
+        {
+            if (_host.Snapshot is not { Adult: not null })
+            {
+                return AppIcons.Tile(CoreIconId);
+            }
+            _iconBaker.Refresh();
+            return _iconBaker.Icon ?? AppIcons.Tile(HatchedIconId);
+        }
+    }
 
     public Vector4 TileTop => TileTopColor;
 

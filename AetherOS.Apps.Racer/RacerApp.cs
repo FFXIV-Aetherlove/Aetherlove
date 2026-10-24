@@ -82,12 +82,12 @@ public sealed class RacerApp : IAetherApp
         _packs = new Screens.PacksScreen(host, () => _home.OnShow());
         _album = new Screens.Cards.AlbumScreen(host, _storage, OpenInspect);
         _inspect = new Screens.Cards.CardInspectScreen(host, BackFromInspect);
-        _raceHand = new Screens.Cards.RaceHandScreen(host, _storage, OpenRace, EnterCup);
+        _raceHand = new Screens.Cards.RaceHandScreen(host, _storage, OpenRace, EnterCup, OpenWaiting);
         _selection = new Screens.RaceSelectionScreen(host, OpenSoloHand, BackToHome, OpenDifficultyHelp);
         _stats = new Screens.StatsScreen(host);
         _stamps = new Screens.StampsScreen(host, OpenPacks);
         _difficultyHelp = new Screens.DifficultyHelpScreen(host, OpenSelection);
-        _waiting = new Screens.WaitingRoomScreen(host, caps, BackToHome);
+        _waiting = new Screens.WaitingRoomScreen(host, caps, BackToHome, OpenPartyStartHand, OpenPartyJoinHand);
         _intro = new Screens.RaceOnboardingScreen(host, FinishIntro);
     }
 
@@ -299,8 +299,37 @@ public sealed class RacerApp : IAetherApp
         _cup.Enter();
     }
 
+    /// <summary>The host picks a hand before the party's gathering opens.</summary>
+    private void OpenPartyStartHand()
+    {
+        _raceHand.ShowPartyStart();
+        _view = View.Hand;
+    }
+
+    /// <summary>A member picks a hand before joining the host's gathering.</summary>
+    private void OpenPartyJoinHand(Guid runId)
+    {
+        _raceHand.ShowPartyJoin(runId);
+        _view = View.Hand;
+    }
+
     /// <summary>Back from the hand to the page that opened it, as it was left.</summary>
-    private void BackFromHand() => _view = _raceHand.ForCup ? View.Cup : View.Selection;
+    private void BackFromHand()
+    {
+        switch (_raceHand.OpenedFor)
+        {
+            case Screens.Cards.RaceHandScreen.Purpose.Cup:
+                _view = View.Cup;
+                break;
+            case Screens.Cards.RaceHandScreen.Purpose.PartyStart:
+            case Screens.Cards.RaceHandScreen.Purpose.PartyJoin:
+                OpenWaiting();
+                break;
+            default:
+                _view = View.Selection;
+                break;
+        }
+    }
 
     private void OpenPacks()
     {

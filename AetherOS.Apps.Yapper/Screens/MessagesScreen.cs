@@ -19,6 +19,8 @@ internal sealed class MessagesScreen
     private readonly DmStore _dms;
     private readonly YapperMediaCache _mediaCache;
     private readonly Action<Guid> _openChat;
+    private readonly Action _back;
+    private readonly Action _openMenu;
 
     private volatile bool _loading;
     private bool _composeOpen;
@@ -28,12 +30,15 @@ internal sealed class MessagesScreen
     private volatile bool _searching;
     private volatile YapperUserRowDto[]? _results;
 
-    public MessagesScreen(IYapperHost host, DmStore dms, YapperMediaCache mediaCache, Action<Guid> openChat)
+    public MessagesScreen(IYapperHost host, DmStore dms, YapperMediaCache mediaCache, Action<Guid> openChat, Action back,
+        Action openMenu)
     {
         _host = host;
         _dms = dms;
         _mediaCache = mediaCache;
         _openChat = openChat;
+        _back = back;
+        _openMenu = openMenu;
     }
 
     public void OnShow()
@@ -71,41 +76,49 @@ internal sealed class MessagesScreen
 
     public void Draw(OsAppContext ctx)
     {
+        YapperChrome.ScreenHeader("yapInbox", Loc.T("os.yapper_nav_inbox"), _back, _openMenu);
         var winW = ImGui.GetWindowSize().X;
         var pad = Px(16f);
 
-        ImGui.Dummy(new Vector2(0f, Px(12f)));
-        ImGui.SetCursorPosX(pad);
-        using (ctx.TitleFont?.Push())
-        {
-            ImGui.TextUnformatted(Loc.T("os.yapper_messages_title"));
-        }
-        ImGui.SameLine(winW - pad - Px(28f));
-        var dl = ImGui.GetWindowDrawList();
-        if (ImGui.InvisibleButton("##yapDmNew", new Vector2(Px(28f), Px(26f))))
+        ImGui.Dummy(new Vector2(0f, Px(6f)));
+        var titleTl = ImGui.GetCursorScreenPos();
+        YapperChrome.SectionTitle(Loc.T("os.yapper_messages_title"));
+        ImGui.SetCursorScreenPos(new Vector2(titleTl.X + winW - pad - Px(34f), titleTl.Y - Px(6f)));
+        if (YapperChrome.IconButton("##yapDmNew", _composeOpen ? FontAwesomeIcon.Times : FontAwesomeIcon.PenSquare, Px(34f), Px(16f),
+                YapperTheme.Accent))
         {
             _composeOpen = !_composeOpen;
         }
-        HandOnHover();
-        IconDraw.AddCentered(dl, _composeOpen ? FontAwesomeIcon.Times : FontAwesomeIcon.PenSquare, Px(16f),
-            ImGui.GetItemRectMin() + ImGui.GetItemRectSize() * 0.5f,
-            ImGui.GetColorU32(new Vector4(1f, 1f, 1f, ImGui.IsItemHovered() ? 0.95f : 0.65f)));
+        ImGui.SetCursorScreenPos(titleTl + new Vector2(0f, Px(30f)));
 
         if (_composeOpen)
         {
-            ImGui.Dummy(new Vector2(0f, Px(6f)));
             ImGui.SetCursorPosX(pad);
-            ImGui.SetNextItemWidth(winW - pad * 2f);
+            var tl = ImGui.GetCursorScreenPos();
+            var fieldW = winW - pad * 2f;
+            var h = Px(40f);
+            var dl = ImGui.GetWindowDrawList();
+            dl.AddRectFilled(tl, tl + new Vector2(fieldW, h), YapperTheme.U32(YapperTheme.Surface), Px(12f));
+            dl.AddRect(tl, tl + new Vector2(fieldW, h), YapperTheme.U32(YapperTheme.CardLine), Px(12f));
+            IconDraw.AddCentered(dl, FontAwesomeIcon.Search, Px(13f), tl + new Vector2(Px(18f), h * 0.5f), YapperTheme.U32(YapperTheme.MutedInk));
+            ImGui.SetCursorScreenPos(tl + new Vector2(Px(34f), (h - ImGui.GetFrameHeight()) * 0.5f));
+            ImGui.SetNextItemWidth(fieldW - Px(44f));
+            ImGui.PushStyleColor(ImGuiCol.FrameBg, Vector4.Zero);
+            ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, Vector4.Zero);
+            ImGui.PushStyleColor(ImGuiCol.FrameBgActive, Vector4.Zero);
+            ImGui.PushStyleColor(ImGuiCol.TextDisabled, YapperTheme.FaintInk);
             var query = _query;
             if (ImGui.InputTextWithHint("##yapDmSearch", Loc.T("os.yapper_dm_search_hint"), ref query, 100))
             {
                 _query = query;
                 _queryEditedAt = DateTime.UtcNow;
             }
+            ImGui.PopStyleColor(4);
+            ImGui.SetCursorScreenPos(tl + new Vector2(0f, h + Px(6f)));
+            ImGui.Dummy(new Vector2(fieldW, 0f));
             MaybeSearch();
         }
 
-        ImGui.Dummy(new Vector2(0f, Px(6f)));
         PushScrollbarStyle();
         using var scroll = ImRaii.Child("##yapDmList", new Vector2(0f, 0f), false);
         if (!scroll.Success)
@@ -118,7 +131,7 @@ internal sealed class MessagesScreen
         {
             foreach (var row in _results ?? [])
             {
-                DrawUserRow(ctx, row, pad);
+                DrawUserRow(row, pad);
             }
             PopScrollbarStyle();
             return;
@@ -127,21 +140,20 @@ internal sealed class MessagesScreen
         var conversations = _dms.Conversations();
         if (conversations.Count == 0)
         {
-            ImGui.Dummy(new Vector2(0f, ImGui.GetWindowSize().Y * 0.3f));
-            var empty = Loc.T("os.yapper_dm_empty");
-            ImGui.SetCursorPosX((winW - ImGui.CalcTextSize(empty).X) * 0.5f);
-            ImGui.TextColored(new Vector4(1f, 1f, 1f, 0.45f), empty);
+            YapperChrome.CenteredNote(Loc.T(_loading ? "os.yapper_loading" : "os.yapper_dm_empty"));
         }
         foreach (var conv in conversations)
         {
-            DrawConversationRow(ctx, conv, pad, winW);
+            DrawConversationRow(conv, pad, winW);
         }
+        ImGui.Dummy(new Vector2(0f, Px(12f)));
         PopScrollbarStyle();
     }
 
-    private void DrawConversationRow(OsAppContext ctx, YapperDmConversationDto conv, float pad, float winW)
+    private void DrawConversationRow(YapperDmConversationDto conv, float pad, float winW)
     {
-        var rowH = Px(60f);
+        var avatarR = Px(23f);
+        var rowH = avatarR * 2f + Px(34f);
         var tl = ImGui.GetCursorScreenPos();
         if (ImGui.InvisibleButton($"##yapDmRow{conv.Peer.ProfileId:N}", new Vector2(winW, rowH)))
         {
@@ -151,35 +163,43 @@ internal sealed class MessagesScreen
         var dl = ImGui.GetWindowDrawList();
         if (ImGui.IsItemHovered())
         {
-            dl.AddRectFilled(tl, tl + new Vector2(winW, rowH), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.04f)));
+            dl.AddRectFilled(tl, tl + new Vector2(winW, rowH), YapperTheme.U32(YapperTheme.Hover));
         }
 
-        var center = tl + new Vector2(pad + Px(21f), rowH * 0.5f);
-        DrawAvatar(ctx, dl, conv.Peer, center, Px(21f));
+        var center = tl + new Vector2(pad + avatarR, rowH * 0.5f);
+        YapperChrome.Avatar(dl, _mediaCache, conv.Peer.ProfileId, conv.Peer.Avatar, conv.Peer.DisplayName, conv.Peer.FrameRef,
+            center, avatarR);
 
-        var textX = pad + Px(52f);
-        dl.AddText(tl + new Vector2(textX, Px(10f)), 0xFFFFFFFFu, conv.Peer.DisplayName);
-        var nameW = ImGui.CalcTextSize(conv.Peer.DisplayName).X;
-        dl.AddText(tl + new Vector2(textX + nameW + Px(6f), Px(10f)),
-            ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.45f)),
-            $"@{conv.Peer.Handle} · {YapCard.RelativeTime(conv.LastMessageAtUtc)}");
-
-        var preview = Preview(conv);
-        var maxPreview = winW - textX - pad - Px(20f);
-        while (preview.Length > 4 && ImGui.CalcTextSize(preview).X > maxPreview)
+        var textX = tl.X + pad + avatarR * 2f + Px(12f);
+        var rightW = Px(46f);
+        var textW = winW - (textX - tl.X) - pad - rightW;
+        float nameH;
+        using (YapperFonts.Get(YapperText.Body)?.Push())
         {
-            preview = preview[..^4] + "…";
+            nameH = ImGui.GetTextLineHeight();
+            dl.AddText(new Vector2(textX, tl.Y + Px(17f)), YapperTheme.U32(YapperTheme.AuthorInk),
+                TruncateToWidth(conv.Peer.DisplayName, textW));
         }
-        dl.AddText(tl + new Vector2(textX, Px(30f)),
-            ImGui.GetColorU32(new Vector4(1f, 1f, 1f, conv.Unread > 0 ? 0.85f : 0.45f)), preview);
-
+        using (YapperFonts.Get(YapperText.Support)?.Push())
+        {
+            dl.AddText(new Vector2(textX, tl.Y + Px(17f) + nameH + Px(3f)),
+                YapperTheme.U32(conv.Unread > 0 ? YapperTheme.Ink : YapperTheme.MutedInk), TruncateToWidth(Preview(conv), textW));
+        }
+        using (YapperFonts.Get(YapperText.Meta)?.Push())
+        {
+            var time = YapCard.RelativeTime(conv.LastMessageAtUtc);
+            var tw = ImGui.CalcTextSize(time).X;
+            dl.AddText(new Vector2(tl.X + winW - pad - tw, tl.Y + Px(19f)), YapperTheme.U32(YapperTheme.MutedInk), time);
+        }
         if (conv.Unread > 0)
         {
-            dl.AddCircleFilled(tl + new Vector2(winW - pad - Px(6f), rowH * 0.5f), Px(5f),
-                ImGui.GetColorU32(ctx.Theme.Accent));
+            dl.AddCircleFilled(new Vector2(tl.X + winW - pad - Px(5f), tl.Y + Px(17f) + nameH + Px(12f)), Px(5f),
+                YapperTheme.U32(YapperTheme.Accent));
         }
-        dl.AddLine(tl + new Vector2(pad, rowH), tl + new Vector2(winW - pad, rowH),
-            ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.06f)));
+        dl.AddLine(new Vector2(textX, tl.Y + rowH - Px(1f)), new Vector2(tl.X + winW, tl.Y + rowH - Px(1f)),
+            YapperTheme.U32(YapperTheme.Separator));
+        ImGui.SetCursorScreenPos(tl + new Vector2(0f, rowH));
+        ImGui.Dummy(new Vector2(winW, 0f));
     }
 
     private string Preview(YapperDmConversationDto conv)
@@ -191,6 +211,10 @@ internal sealed class MessagesScreen
         if (last.DeletedAtUtc is not null)
         {
             return Loc.T("os.yapper_dm_deleted");
+        }
+        if (last.Gif is not null)
+        {
+            return Loc.T("gif.preview");
         }
         // A picture with no caption carries no ciphertext, which is not the same as an unreadable message.
         if (last.Image is not null && last.Ciphertext.Length == 0)
@@ -208,10 +232,10 @@ internal sealed class MessagesScreen
         return text?.Replace('\n', ' ') ?? Loc.T("os.yapper_dm_undecryptable");
     }
 
-    private void DrawUserRow(OsAppContext ctx, YapperUserRowDto row, float pad)
+    private void DrawUserRow(YapperUserRowDto row, float pad)
     {
         var winW = ImGui.GetWindowSize().X;
-        var rowH = Px(48f);
+        var rowH = Px(56f);
         var tl = ImGui.GetCursorScreenPos();
         if (ImGui.InvisibleButton($"##yapDmPick{row.ProfileId:N}", new Vector2(winW, rowH)))
         {
@@ -221,32 +245,25 @@ internal sealed class MessagesScreen
         var dl = ImGui.GetWindowDrawList();
         if (ImGui.IsItemHovered())
         {
-            dl.AddRectFilled(tl, tl + new Vector2(winW, rowH), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.04f)));
+            dl.AddRectFilled(tl, tl + new Vector2(winW, rowH), YapperTheme.U32(YapperTheme.Hover));
         }
-        var center = tl + new Vector2(pad + Px(17f), rowH * 0.5f);
-        DrawAvatar(ctx, dl, new YapAuthorDto(row.ProfileId, row.Handle, row.DisplayName, row.Avatar, row.IsNsfw,
-            row.IsSupporter, FrameRef: row.FrameRef), center, Px(17f));
-        dl.AddText(tl + new Vector2(pad + Px(44f), Px(6f)), 0xFFFFFFFFu, row.DisplayName);
-        dl.AddText(tl + new Vector2(pad + Px(44f), Px(24f)),
-            ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.45f)), $"@{row.Handle}");
-    }
-
-    private void DrawAvatar(OsAppContext ctx, ImDrawListPtr dl, YapAuthorDto who, Vector2 center, float r)
-    {
-        var tex = who.Avatar is { Length: > 0 } bytes ? _mediaCache.GetAvatar(who.ProfileId, bytes) : null;
-        if (tex?.GetWrapOrDefault() is { } wrap)
+        var r = Px(19f);
+        YapperChrome.Avatar(dl, _mediaCache, row.ProfileId, row.Avatar, row.DisplayName, row.FrameRef,
+            tl + new Vector2(pad + r, rowH * 0.5f), r);
+        var textX = tl.X + pad + r * 2f + Px(12f);
+        var textW = winW - (textX - tl.X) - pad;
+        using (YapperFonts.Get(YapperText.Body)?.Push())
         {
-            dl.AddImageRounded(wrap.Handle, center - new Vector2(r, r), center + new Vector2(r, r),
-                Vector2.Zero, Vector2.One, 0xFFFFFFFFu, r);
+            dl.AddText(new Vector2(textX, tl.Y + rowH * 0.5f - ImGui.GetTextLineHeight()), YapperTheme.U32(YapperTheme.AuthorInk),
+                TruncateToWidth(row.DisplayName, textW));
         }
-        else
+        using (YapperFonts.Get(YapperText.Meta)?.Push())
         {
-            dl.AddCircleFilled(center, r, ImGui.GetColorU32(ctx.Theme.Accent with { W = 0.35f }));
-            var initial = (who.DisplayName.Length > 0 ? who.DisplayName[..1] : "?").ToUpperInvariant();
-            var sz = ImGui.CalcTextSize(initial);
-            dl.AddText(center - sz * 0.5f, 0xFFFFFFFFu, initial);
+            dl.AddText(new Vector2(textX, tl.Y + rowH * 0.5f + Px(1f)), YapperTheme.U32(YapperTheme.MutedInk),
+                TruncateToWidth($"@{row.Handle}", textW));
         }
-        AvatarRings.Draw(dl, center, r, who.FrameRef);
+        ImGui.SetCursorScreenPos(tl + new Vector2(0f, rowH));
+        ImGui.Dummy(new Vector2(winW, 0f));
     }
 
     private void MaybeSearch()
@@ -263,13 +280,15 @@ internal sealed class MessagesScreen
             try
             {
                 _results = await _host.SearchUsersAsync(trimmed).ConfigureAwait(false);
-                _searchedQuery = trimmed;
             }
             catch (Exception)
             {
+                _results = [];
             }
             finally
             {
+                // Settled either way, so a failing search is not retried every frame.
+                _searchedQuery = trimmed;
                 _searching = false;
             }
         });

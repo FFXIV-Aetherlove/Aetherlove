@@ -21,7 +21,6 @@ namespace AetherOS.Apps.Market;
 internal sealed class ItemDetailScreen
 {
     private const float PadX = 16f;
-    private const string ScopePrefKey = "scopePref";
 
     private readonly MarketDataService _data;
     private readonly MarketItemIndex _index;
@@ -43,8 +42,14 @@ internal sealed class ItemDetailScreen
 
     private uint _itemId;
     private MarketItemIndex.Entry _entry;
-    private MarketScopeKind _scopeKind = MarketScopeKind.DataCenter;
+    private MarketViewPrefs _prefs = new();
+    private MarketScopeKind _scopeKind => _prefs.Kind;
     private (MarketScope World, MarketScope DataCenter, MarketScope Region)? _scopes;
+
+    /// <summary>The player's own world, data centre and region figures, for the "cheaper on" hint, which compares
+    /// those three and only shows while the page is on the player's own world or data centre.</summary>
+    private volatile AggregatedResult? _homeAggregated;
+    private volatile MarketView? _view;
     private bool _hq;
     private bool _hqAutoPicked;
     private int _rangeDays = 30;
@@ -78,11 +83,8 @@ internal sealed class ItemDetailScreen
         _index.EnsureBuildStarted();
         _index.TryGet(itemId, out _entry);
         _scopes = MarketScopes.DetectCurrent();
-        var pref = _storage.Get<int?>(ScopePrefKey);
-        if (pref is >= 0 and <= 2)
-        {
-            _scopeKind = (MarketScopeKind)pref.Value;
-        }
+        _prefs = MarketViewPrefs.Load(_storage);
+        _homeAggregated = null;
         _hq = false;
         _hqAutoPicked = false;
         _current = null;
@@ -101,30 +103,19 @@ internal sealed class ItemDetailScreen
         _entrance.Arm();
     }
 
-    private MarketScope? CurrentScope
-    {
-        get
-        {
-            if (_scopes is not { } scopes)
-            {
-                return null;
-            }
-            return _scopeKind switch
-            {
-                MarketScopeKind.World => scopes.World,
-                MarketScopeKind.DataCenter => scopes.DataCenter,
-                _ => scopes.Region,
-            };
-        }
-    }
+    /// <summary>The single scope an alert is saved against: the region itself when some of its data centres are left
+    /// out, since an alert has one scope.</summary>
+    private MarketScope? CurrentScope => _view?.Primary;
 
     private void StartFetch(bool historyOnly)
     {
-        if (CurrentScope is not { } scope || _scopes is not { } scopes)
+        if (_scopes is not { } scopes)
         {
             _failed = true;
             return;
         }
+        var view = _prefs.Resolve(scopes);
+        _view = view;
         _cts.Cancel();
         _cts.Dispose();
         _cts = new CancellationTokenSource();
@@ -144,14 +135,16 @@ internal sealed class ItemDetailScreen
             {
                 if (!historyOnly)
                 {
-                    var current = await _data.GetItemAsync(scope, itemId, ct).ConfigureAwait(false);
-                    var agg = await _data.GetAggregatedAsync(scopes.World, [itemId], ct).ConfigureAwait(false);
+                    var current = await MarketViewData.ItemAsync(_data, view, itemId, ct).ConfigureAwait(false);
+                    var agg = await MarketViewData.AggregatedAsync(_data, view, [itemId], ct).ConfigureAwait(false);
+                    var home = await _data.GetAggregatedAsync(scopes.World, [itemId], ct).ConfigureAwait(false);
                     if (ct.IsCancellationRequested)
                     {
                         return;
                     }
                     _current = current;
                     _aggregated = agg.TryGetValue(itemId, out var result) ? result : null;
+                    _homeAggregated = home.TryGetValue(itemId, out var homeResult) ? homeResult : null;
                     _failed = current is null && _aggregated is null;
                     if (!_hqAutoPicked && current is not null)
                     {
@@ -166,7 +159,7 @@ internal sealed class ItemDetailScreen
                         _tax = await _data.GetTaxRatesAsync(scopes.World.ApiName, ct).ConfigureAwait(false);
                     }
                 }
-                var history = await _data.GetHistoryAsync(scope, itemId, TimeSpan.FromDays(rangeDays), ct)
+                var history = await MarketViewData.HistoryAsync(_data, view, itemId, TimeSpan.FromDays(rangeDays), ct)
                     .ConfigureAwait(false);
                 if (!ct.IsCancellationRequested)
                 {
@@ -411,6 +404,8 @@ internal sealed class ItemDetailScreen
             (FontAwesomeIcon.Bell, Loc.T(hasAlert ? "os.market_alert_active" : "os.market_alert_title"),
                 OpenAlertEditor, hasAlert),
             (FontAwesomeIcon.Plus, Loc.T("os.market_add_to_list"), () => _showAddToList = true, false),
+            (FontAwesomeIcon.Copy, Loc.T(ImGui.GetTime() < _copiedUntil ? "os.market_copied" : "os.market_ctx_copy"),
+                CopyName, false),
             (FontAwesomeIcon.Share, Loc.T("os.market_share_tip"), () => OfferShare(ctx), false),
         ];
 
@@ -436,6 +431,15 @@ internal sealed class ItemDetailScreen
             }
         }
         ImGui.SetCursorScreenPos(restore);
+    }
+
+    /// <summary>Until when the copy button's tooltip says the name was copied.</summary>
+    private double _copiedUntil;
+
+    private void CopyName()
+    {
+        ImGui.SetClipboardText(_entry.Name.Length > 0 ? _entry.Name : $"#{_itemId}");
+        _copiedUntil = ImGui.GetTime() + 1.5;
     }
 
     private void OfferShare(OsAppContext ctx)
@@ -564,7 +568,25 @@ internal sealed class ItemDetailScreen
         using (UiFonts.H3?.Push())
         {
             var fitted = TruncateToWidth(name, winW - Px(PadX) * 2f - iconSize - Px(12f));
-            dl.AddText(new Vector2(textX, rowTl.Y + Px(2f)), ImGui.GetColorU32(SearchScreen.RarityColor(_entry.Rarity)), fitted);
+            var nameTl = new Vector2(textX, rowTl.Y + Px(2f));
+            var nameSz = ImGui.CalcTextSize(fitted);
+            var colour = ImGui.GetColorU32(SearchScreen.RarityColor(_entry.Rarity));
+            dl.AddText(nameTl, colour, fitted);
+
+            // The name is its own copy button, the quickest way to get it into the game's market search.
+            var restore = ImGui.GetCursorScreenPos();
+            ImGui.SetCursorScreenPos(nameTl);
+            if (ImGui.InvisibleButton("##marketCopyTitle", nameSz))
+            {
+                CopyName();
+            }
+            if (ImGui.IsItemHovered())
+            {
+                HandOnHover();
+                ImGui.SetTooltip(Loc.T(ImGui.GetTime() < _copiedUntil ? "os.market_copied" : "os.market_ctx_copy"));
+                dl.AddLine(nameTl + new Vector2(0f, nameSz.Y), nameTl + nameSz, colour, Px(1f));
+            }
+            ImGui.SetCursorScreenPos(restore);
         }
 
         var price = DisplayMinPrice();
@@ -593,43 +615,12 @@ internal sealed class ItemDetailScreen
         {
             return;
         }
-        var t = ThemeService.Current;
-        var dl = ImGui.GetWindowDrawList();
-        var barW = winW - Px(PadX) * 2f;
-        var barH = Px(28f);
         ImGui.SetCursorPosX(Px(PadX));
-        var barTl = ImGui.GetCursorScreenPos();
-        dl.AddRectFilled(barTl, barTl + new Vector2(barW, barH), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.06f)), barH * 0.5f);
-
-        string[] labels = [scopes.World.ApiName, scopes.DataCenter.ApiName, scopes.Region.ApiName];
-        var segW = barW / 3f;
-        for (var i = 0; i < 3; i++)
+        if (MarketScopeBar.Draw("marketScope", winW - Px(PadX) * 2f, scopes, _prefs))
         {
-            ImGui.SetCursorScreenPos(new Vector2(barTl.X + segW * i, barTl.Y));
-            var clicked = ImGui.InvisibleButton($"##marketScope{i}", new Vector2(segW, barH));
-            HandOnHover();
-            var selected = (int)_scopeKind == i;
-            var segTl = ImGui.GetItemRectMin();
-            var segBr = ImGui.GetItemRectMax();
-            if (selected)
-            {
-                dl.AddRectFilled(segTl + new Vector2(Px(2f), Px(2f)), segBr - new Vector2(Px(2f), Px(2f)),
-                    ImGui.GetColorU32(t.Accent with { W = 0.55f }), (barH - Px(4f)) * 0.5f);
-            }
-            var label = TruncateToWidth(labels[i], segW - Px(10f));
-            var labelSz = ImGui.CalcTextSize(label);
-            dl.AddText(segTl + (new Vector2(segW, barH) - labelSz) * 0.5f,
-                ImGui.GetColorU32(selected ? new Vector4(1f, 1f, 1f, 0.98f) : UiColors.Hint), label);
-
-            if (clicked && !selected)
-            {
-                _scopeKind = (MarketScopeKind)i;
-                _storage.Set(ScopePrefKey, (int?)i);
-                StartFetch(historyOnly: false);
-            }
+            _prefs.Save(_storage);
+            StartFetch(historyOnly: false);
         }
-        ImGui.SetCursorScreenPos(barTl + new Vector2(0f, barH + Px(2f)));
-        ImGui.NewLine();
     }
 
     private void DrawQualitySwitcher()
@@ -709,7 +700,7 @@ internal sealed class ItemDetailScreen
 
     private void DrawCheaperOn(float winW)
     {
-        if (_scopeKind == MarketScopeKind.Region || _aggregated is not { } agg)
+        if (_scopeKind == MarketScopeKind.Region || _view is not { IsHome: true } || _homeAggregated is not { } agg)
         {
             return;
         }
@@ -899,7 +890,8 @@ internal sealed class ItemDetailScreen
             new Vector2(tableTl.X + cardW - Px(6f), tableTl.Y + colHeadH),
             ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.10f)), Px(1f));
 
-        var homeWorld = _scopes?.World.ApiName ?? "";
+        // A world-scope answer names no world on its listings: they are all on the world being viewed.
+        var homeWorld = _view?.World ?? _scopes?.World.ApiName ?? "";
         var y = tableTl.Y + colHeadH + Px(3f);
         for (var i = 0; i < listings.Count; i++)
         {

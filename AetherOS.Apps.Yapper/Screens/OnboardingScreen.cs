@@ -16,7 +16,7 @@ namespace AetherOS.Apps.Yapper.Screens;
 /// + bio, content rating. Creating the profile hands the fresh DTO back to the shell.</summary>
 internal sealed class OnboardingScreen
 {
-    private const int TotalSteps = 4;
+    private const int TotalSteps = 5;
     private const double CheckDebounceSeconds = 0.6;
 
     private readonly IYapperHost _host;
@@ -42,10 +42,19 @@ internal sealed class OnboardingScreen
     private bool _creating;
     private string? _error;
 
-    public OnboardingScreen(IYapperHost host, Action<YapperMyProfileDto> done)
+    private readonly Func<YapperAppearance> _appearance;
+    private readonly Action<YapperAppearance> _setAppearance;
+    private readonly Func<OsTheme> _phoneTheme;
+    private readonly YapperAppearanceUi _appearanceUi = new();
+
+    public OnboardingScreen(IYapperHost host, Action<YapperMyProfileDto> done, Func<YapperAppearance> appearance,
+        Action<YapperAppearance> setAppearance, Func<OsTheme> phoneTheme)
     {
         _host = host;
         _done = done;
+        _appearance = appearance;
+        _setAppearance = setAppearance;
+        _phoneTheme = phoneTheme;
     }
 
     public void OnShow()
@@ -124,8 +133,11 @@ internal sealed class OnboardingScreen
                     case 2:
                         DrawProfile();
                         break;
-                    default:
+                    case 3:
                         DrawRating();
+                        break;
+                    default:
+                        DrawColor();
                         break;
                 }
             }
@@ -326,6 +338,21 @@ internal sealed class OnboardingScreen
         ImGui.PushTextWrapPos(ImGui.GetWindowSize().X - pad);
         ImGui.TextColored(new Vector4(1f, 1f, 1f, 0.45f), Loc.T("os.yapper_blur_nsfw_sub"));
         ImGui.PopTextWrapPos();
+    }
+
+    /// <summary>The last step: the player's Yapper accent and background tint, the same controls as the
+    /// appearance sheet. The background behind the wizard follows the pick at once.</summary>
+    private void DrawColor()
+    {
+        ImGui.Dummy(new Vector2(0f, Px(10f)));
+        DrawHero("yapper_tour_color", FontAwesomeIcon.Palette,
+            Loc.T("os.yapper_pick_color_title"), Loc.T("os.yapper_ob_color_body"));
+        ImGui.Dummy(new Vector2(0f, Px(6f)));
+        var pad = Px(24f);
+        ImGui.Indent(pad);
+        _setAppearance(_appearanceUi.Draw("yapObLook", ImGui.GetWindowSize().X - pad * 2f, _appearance(), _phoneTheme(),
+            withSummary: false));
+        ImGui.Unindent(pad);
 
         if (_error is { } error)
         {

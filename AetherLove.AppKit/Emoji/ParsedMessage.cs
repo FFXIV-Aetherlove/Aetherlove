@@ -149,11 +149,10 @@ public sealed class ParsedMessage
         ImGui.NewLine();
     }
 
-    /// <summary>Renders wrapped inside a padding-free child of the measured height, so the manual
-    /// word/emoji layout and ImGui's wrap share the same right edge (avoids mid-word breaks).</summary>
-    /// <summary>Draws the message word-wrapped inside its own child. The child sits above the parent's
-    /// items, so a caller whose surrounding card is a click target must pass <paramref name="onClick"/> to
-    /// keep the text area clickable: it is submitted last inside the child, so links and emoji win first.</summary>
+    /// <summary>Draws the message word-wrapped inside a padding-free child of the measured height, so the manual
+    /// word/emoji layout and ImGui's wrap share the same right edge. The child sits above the parent's items, so a
+    /// caller whose surrounding card is a click target passes <paramref name="onClick"/> to keep the text
+    /// clickable; a click a hashtag or mention took does not also fire it.</summary>
     public void DrawWrapped(string childId, float width, Action? onClick = null)
     {
         var height = MeasureHeight(width);
@@ -170,7 +169,8 @@ public sealed class ParsedMessage
                 if (onClick is not null)
                 {
                     ImGui.SetCursorPos(Vector2.Zero);
-                    if (ImGui.InvisibleButton($"{childId}##open", new Vector2(width, height)))
+                    if (ImGui.InvisibleButton($"{childId}##open", new Vector2(width, height))
+                        && AetherLove.Emoji.Segments.SegmentText.LinkClickedFrame != ImGui.GetFrameCount())
                     {
                         onClick();
                     }

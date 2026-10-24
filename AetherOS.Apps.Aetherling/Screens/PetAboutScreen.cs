@@ -118,7 +118,9 @@ internal sealed class PetAboutScreen(IAetherlingHost host, PetRuntime pet)
             var centre = new Vector2(origin.X + (size.X * 0.5f), y + radius + Px(34f));
             RadarRect = (centre - new Vector2(radius + Px(10f)), centre + new Vector2(radius + Px(10f)));
             RadarChart.Draw(ctx, dl, centre, radius, counts,
-                Math.Max(1, adult.ShellFeedThreshold2 > 0 ? adult.ShellFeedThreshold2 : adult.DietTurnThreshold),
+                Math.Max(1, adult.ShellFeedThreshold4 > 0 ? adult.ShellFeedThreshold4
+                    : adult.ShellFeedThreshold3 > 0 ? adult.ShellFeedThreshold3
+                    : adult.ShellFeedThreshold2 > 0 ? adult.ShellFeedThreshold2 : adult.DietTurnThreshold),
                 _reveal * _reveal * (3f - (2f * _reveal)));
 
             y = DrawFoodHistory(ctx, dl, origin, size, core, adult, centre.Y + radius + Px(20f), counts);
@@ -206,6 +208,20 @@ internal sealed class PetAboutScreen(IAetherlingHost host, PetRuntime pet)
                 earned = false;
                 shellRef = ShellCatalog.SecondFor(element.Key);
             }
+            else if (earned && adult.ShellFeedThreshold3 > 0
+                && !ownedShells.Contains(ShellCatalog.ThirdFor(element.Key)))
+            {
+                threshold = adult.ShellFeedThreshold3;
+                earned = false;
+                shellRef = ShellCatalog.ThirdFor(element.Key);
+            }
+            else if (earned && adult.ShellFeedThreshold4 > 0
+                && !ownedShells.Contains(ShellCatalog.FourthFor(element.Key)))
+            {
+                threshold = adult.ShellFeedThreshold4;
+                earned = false;
+                shellRef = ShellCatalog.FourthFor(element.Key);
+            }
             var waiting = TicketWaiting(core, element.Value);
 
             var artSide = Px(50f);
@@ -272,7 +288,9 @@ internal sealed class PetAboutScreen(IAetherlingHost host, PetRuntime pet)
         {
             var mine = card.Slot == ReactionTicketOverlay.SlotBase + (short)element
                 || card.Slot == ReactionTicketOverlay.ShellSlotBase + (short)element
-                || card.Slot == ReactionTicketOverlay.ShellSlot2Base + (short)element;
+                || card.Slot == ReactionTicketOverlay.ShellSlot2Base + (short)element
+                || card.Slot == ReactionTicketOverlay.ShellSlot3Base + (short)element
+                || card.Slot == ReactionTicketOverlay.ShellSlot4Base + (short)element;
             if (mine && card.RevealedAtUtc is null)
             {
                 return true;

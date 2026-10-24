@@ -84,7 +84,10 @@ public sealed record AetherlingAdultDto(
     AetherlingDietCountDto[] Diet,
     int ShellFeedThreshold = 0,
     int ShellFeedThreshold2 = 0,
-    short AttunedElement = 0);
+    short AttunedElement = 0,
+    int ShellFeedThreshold3 = 0,
+    int ShellFeedThreshold4 = 0,
+    int SharedFormFeedThreshold = 0);
 
 [MessagePackObject(keyAsPropertyName: true)]
 public sealed record AetherlingDietCountDto(short Element, int Count);

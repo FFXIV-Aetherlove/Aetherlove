@@ -25,6 +25,9 @@ internal sealed class ProfileScreen
     private readonly Action _refresh;
     private readonly Action _openBookmarks;
     private readonly Action _openSettings;
+    private readonly Action _openEditProfile;
+    private readonly Action _back;
+    private readonly Action _openMenu;
     private readonly Action<bool> _openFollowList;
     private readonly ImageSourceSheet _imageSheet;
     private readonly Action<Action<string>> _pickFromPhotos;
@@ -36,7 +39,7 @@ internal sealed class ProfileScreen
     public ProfileScreen(IYapperHost host, YapperStore store, YapperMediaCache mediaCache,
         Func<YapperMyProfileDto?> me, Action refresh, Action openBookmarks, Action openSettings,
         Action<bool> openFollowList, ImageSourceSheet imageSheet, Action<Action<string>> pickFromPhotos,
-        Action<YapDto> openYap)
+        Action<YapDto> openYap, Action openEditProfile, Action back, Action openMenu)
     {
         _openYap = openYap;
         _host = host;
@@ -46,6 +49,9 @@ internal sealed class ProfileScreen
         _refresh = refresh;
         _openBookmarks = openBookmarks;
         _openSettings = openSettings;
+        _openEditProfile = openEditProfile;
+        _back = back;
+        _openMenu = openMenu;
         _openFollowList = openFollowList;
         _imageSheet = imageSheet;
         _pickFromPhotos = pickFromPhotos;
@@ -78,7 +84,7 @@ internal sealed class ProfileScreen
     {
         var tab = dto.Kind == YapKind.Reply ? YapperProfileTab.Replies : YapperProfileTab.Posts;
         _panes[Array.IndexOf(Tabs, tab)].Prepend(dto.Id);
-        if (dto.Media.Length > 0)
+        if (dto.Media.Length > 0 || dto.Gif is not null)
         {
             _panes[Array.IndexOf(Tabs, YapperProfileTab.Media)].Prepend(dto.Id);
         }
@@ -92,16 +98,16 @@ internal sealed class ProfileScreen
 
     public void Draw(OsAppContext ctx, YapCard card)
     {
+        YapperChrome.ScreenHeader("yapProfile", Loc.T("os.yapper_menu_profile"), _back, _openMenu);
         var me = _me();
         if (me is null)
         {
             _refresh();
+            YapperChrome.CenteredNote(Loc.T("os.yapper_loading"));
             return;
         }
 
-        var winW = ImGui.GetWindowSize().X;
-        var pad = Px(18f);
-
+        var pad = Px(16f);
         PushScrollbarStyle();
         using var scroll = ImRaii.Child("##yapProfileScroll", new Vector2(0f, 0f), false);
         if (!scroll.Success)
@@ -109,37 +115,19 @@ internal sealed class ProfileScreen
             PopScrollbarStyle();
             return;
         }
+        var winW = ImGui.GetWindowSize().X;
 
         DrawBannerHeader(ctx, me, winW, pad);
+        YapperUi.DrawIdentity("yapMy", pad, winW, me.DisplayName, me.Handle, false, me.Bio, me.JoinedAtUtc,
+            me.FollowingCount, me.FollowerCount, () => _openFollowList(false), () => _openFollowList(true));
 
-        ImGui.SetCursorPosX(pad);
-        using (ctx.TitleFont?.Push())
+        var labels = new string[Tabs.Length];
+        for (var i = 0; i < Tabs.Length; i++)
         {
-            ImGui.TextUnformatted(me.DisplayName);
+            labels[i] = YapperUi.ProfileTabLabel(Tabs[i]);
         }
-        ImGui.SetCursorPosX(pad);
-        ImGui.TextColored(new Vector4(1f, 1f, 1f, 0.55f), $"@{me.Handle}");
-
-        if (!string.IsNullOrEmpty(me.Bio))
-        {
-            ImGui.Dummy(new Vector2(0f, Px(6f)));
-            ImGui.SetCursorPosX(pad);
-            AetherLove.Emoji.ParsedMessage.Parse(me.Bio).DrawWrapped("##yapMyBio", winW - pad * 2f);
-        }
-
-        ImGui.Dummy(new Vector2(0f, Px(6f)));
-        ImGui.SetCursorPosX(pad);
-        ImGui.TextColored(new Vector4(1f, 1f, 1f, 0.45f),
-            string.Format(Loc.T("os.yapper_joined"), me.JoinedAtUtc.ToLocalTime().ToString("MMMM yyyy")));
-        ImGui.SetCursorPosX(pad);
-        YapperUi.DrawStatLink("##yapMyFollowingStat", me.FollowingCount, Loc.T("os.yapper_following"),
-            () => _openFollowList(false));
-        ImGui.SameLine();
-        YapperUi.DrawStatLink("##yapMyFollowersStat", me.FollowerCount, Loc.T("os.yapper_followers"),
-            () => _openFollowList(true));
-
+        _tab = YapperChrome.Tabs("yapProfile", labels, _tab);
         ImGui.Dummy(new Vector2(0f, Px(10f)));
-        DrawTabs(ctx, winW);
         if (Tabs[_tab] == YapperProfileTab.Media)
         {
             _panes[_tab].DrawMediaMosaic(ctx, _mediaCache, "os.yapper_profile_empty", _openYap);
@@ -156,17 +144,16 @@ internal sealed class ProfileScreen
         PopScrollbarStyle();
     }
 
-    /// <summary>The X-style header: full-width banner (8:3), avatar straddling its bottom edge, and the
-    /// ring action row (settings + bookmarks) to the right. Clicking the banner or avatar opens the
-    /// forced-aspect pick-and-crop and uploads the result.</summary>
+    /// <summary>The banner with the avatar straddling its lower edge, and the owner's actions to the right: edit
+    /// profile, bookmarks and settings. Clicking the banner or avatar opens the forced-aspect pick-and-crop and
+    /// uploads the result.</summary>
     private void DrawBannerHeader(OsAppContext ctx, YapperMyProfileDto me, float winW, float pad)
     {
         const float BannerAspect = 3f / 8f;
         var dl = ImGui.GetWindowDrawList();
-        var bannerH = winW * BannerAspect;
+        var bannerH = Px(YapperUi.BannerH);
         var origin = ImGui.GetCursorScreenPos();
 
-        // Banner hit target first so it wins over nothing below; the avatar target follows and overlaps it.
         ImGui.SetCursorScreenPos(origin);
         if (ImGui.InvisibleButton("##yapBannerEdit", new Vector2(winW, bannerH)) && !_uploading)
         {
@@ -177,32 +164,18 @@ internal sealed class ProfileScreen
         {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         }
-
         var bannerTex = me.Banner is { Length: > 0 } bannerBytes
             ? _mediaCache.GetInline("my_banner", bannerBytes)?.GetWrapOrDefault()
             : null;
-        if (bannerTex is not null)
-        {
-            var (uv0, uv1) = CoverFitUvs(bannerTex.Width, bannerTex.Height, winW, bannerH);
-            dl.AddImage(bannerTex.Handle, origin, origin + new Vector2(winW, bannerH), uv0, uv1);
-        }
-        else
-        {
-            dl.AddRectFilledMultiColor(origin, origin + new Vector2(winW, bannerH),
-                ImGui.GetColorU32(ctx.Theme.Accent with { W = 0.45f }),
-                ImGui.GetColorU32(ctx.Theme.Accent with { W = 0.45f }),
-                ImGui.GetColorU32(ctx.Theme.Accent with { W = 0.15f }),
-                ImGui.GetColorU32(ctx.Theme.Accent with { W = 0.15f }));
-        }
+        YapperUi.DrawBanner(dl, origin, winW, bannerTex);
         if (bannerHovered || bannerTex is null)
         {
-            IconDraw.AddCentered(dl, FontAwesomeIcon.Camera, Px(16f),
-                origin + new Vector2(winW * 0.5f, bannerH * 0.5f),
+            IconDraw.AddCentered(dl, FontAwesomeIcon.Camera, Px(16f), origin + new Vector2(winW * 0.5f, bannerH * 0.5f),
                 ImGui.GetColorU32(new Vector4(1f, 1f, 1f, bannerHovered ? 0.85f : 0.4f)));
         }
 
-        var avatarR = Px(34f);
-        var avatarCenter = origin + new Vector2(pad + avatarR, bannerH);
+        var avatarR = Px(YapperUi.ProfileAvatarR);
+        var avatarCenter = origin + new Vector2(pad + avatarR, bannerH + avatarR - Px(30f));
         ImGui.SetCursorScreenPos(avatarCenter - new Vector2(avatarR, avatarR));
         if (ImGui.InvisibleButton("##yapAvatarEdit", new Vector2(avatarR * 2f, avatarR * 2f)) && !_uploading)
         {
@@ -213,48 +186,44 @@ internal sealed class ProfileScreen
         {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         }
-        dl.AddCircleFilled(avatarCenter, avatarR + Px(3f), ImGui.GetColorU32(new Vector4(0.06f, 0.07f, 0.10f, 1f)));
-        var avatarTex = me.Avatar is { Length: > 0 } avatarBytes
-            ? _mediaCache.GetAvatar(me.ProfileId, avatarBytes)?.GetWrapOrDefault()
-            : null;
-        if (avatarTex is not null)
-        {
-            dl.AddImageRounded(avatarTex.Handle, avatarCenter - new Vector2(avatarR, avatarR),
-                avatarCenter + new Vector2(avatarR, avatarR), Vector2.Zero, Vector2.One, 0xFFFFFFFFu, avatarR);
-        }
-        else
-        {
-            dl.AddCircleFilled(avatarCenter, avatarR, ImGui.GetColorU32(ctx.Theme.Accent with { W = 0.35f }));
-        }
-        AvatarRings.Draw(dl, avatarCenter, avatarR, me.EquippedFrameRef);
+        YapperUi.DrawProfileAvatar(dl, _mediaCache, origin, pad, me.ProfileId, me.Avatar, me.DisplayName, me.EquippedFrameRef);
         if (avatarHovered)
         {
-            IconDraw.AddCentered(dl, FontAwesomeIcon.Camera, Px(14f), avatarCenter,
-                ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.9f)));
+            IconDraw.AddCentered(dl, FontAwesomeIcon.Camera, Px(14f), avatarCenter, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.9f)));
         }
 
-        // The ring action row right of the avatar, under the banner (X layout).
-        var ringY = bannerH + Px(10f);
-        DrawRingButton(dl, origin + new Vector2(winW - pad - Px(28f), ringY), FontAwesomeIcon.Bookmark,
-            "##yapBookmarksOpen", _openBookmarks);
-        DrawRingButton(dl, origin + new Vector2(winW - pad - Px(64f), ringY), FontAwesomeIcon.Cog,
-            "##yapSettingsOpen", _openSettings);
-
-        ImGui.SetCursorScreenPos(origin + new Vector2(0f, bannerH + avatarR + Px(10f)));
-    }
-
-    private static void DrawRingButton(ImDrawListPtr dl, Vector2 tl, FontAwesomeIcon icon, string id, Action onClick)
-    {
-        ImGui.SetCursorScreenPos(tl);
-        if (ImGui.InvisibleButton(id, new Vector2(Px(28f), Px(28f))))
+        var btnH = Px(34f);
+        var rowY = origin.Y + bannerH + Px(10f);
+        var x = origin.X + winW - pad;
+        x -= btnH;
+        ImGui.SetCursorScreenPos(new Vector2(x, rowY));
+        if (YapperChrome.SoftButton("##yapSettingsOpen", string.Empty, new Vector2(btnH, btnH), icon: FontAwesomeIcon.Cog))
         {
-            onClick();
+            _openSettings();
         }
-        HandOnHover();
-        var center = tl + new Vector2(Px(14f), Px(14f));
-        dl.AddCircle(center, Px(14f), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.35f)), 32, Px(1.2f));
-        IconDraw.AddCentered(dl, icon, Px(13f), center,
-            ImGui.GetColorU32(new Vector4(1f, 1f, 1f, ImGui.IsItemHovered() ? 1f : 0.75f)));
+        x -= btnH + Px(8f);
+        ImGui.SetCursorScreenPos(new Vector2(x, rowY));
+        if (YapperChrome.SoftButton("##yapBookmarksOpen", string.Empty, new Vector2(btnH, btnH), icon: FontAwesomeIcon.Bookmark))
+        {
+            _openBookmarks();
+        }
+        float editW;
+        using (YapperFonts.Get(YapperText.Control)?.Push())
+        {
+            editW = ImGui.CalcTextSize(Loc.T("os.yapper_edit_profile")).X + Px(30f);
+        }
+        x -= editW + Px(8f);
+        if (x > avatarCenter.X + avatarR + Px(8f))
+        {
+            ImGui.SetCursorScreenPos(new Vector2(x, rowY));
+            if (YapperChrome.SoftButton("##yapEditProfile", Loc.T("os.yapper_edit_profile"), new Vector2(editW, btnH)))
+            {
+                _openEditProfile();
+            }
+        }
+
+        ImGui.SetCursorScreenPos(origin + new Vector2(0f, bannerH + avatarR * 2f - Px(30f) + Px(12f)));
+        ImGui.Dummy(new Vector2(winW, 0f));
     }
 
     private bool _uploading;
@@ -335,40 +304,4 @@ internal sealed class ProfileScreen
         });
     }
 
-    private void DrawTabs(OsAppContext ctx, float winW)
-    {
-        var dl = ImGui.GetWindowDrawList();
-        var tabH = Px(34f);
-        var slotW = winW / Tabs.Length;
-        var baseY = ImGui.GetCursorScreenPos().Y;
-        for (var i = 0; i < Tabs.Length; i++)
-        {
-            var label = Loc.T(Tabs[i] switch
-            {
-                YapperProfileTab.Replies => "os.yapper_tab_replies",
-                YapperProfileTab.Liked => "os.yapper_tab_liked",
-                YapperProfileTab.Media => "os.yapper_tab_media",
-                _ => "os.yapper_tab_posts",
-            });
-            var tl = new Vector2(ImGui.GetWindowPos().X + slotW * i, baseY);
-            ImGui.SetCursorScreenPos(tl);
-            if (ImGui.InvisibleButton($"##yapProfTab{i}", new Vector2(slotW, tabH)))
-            {
-                _tab = i;
-            }
-            HandOnHover();
-            var active = _tab == i;
-            var size = ImGui.CalcTextSize(label);
-            dl.AddText(tl + new Vector2((slotW - size.X) * 0.5f, (tabH - size.Y) * 0.5f),
-                ImGui.GetColorU32(new Vector4(1f, 1f, 1f, active ? 0.95f : 0.45f)), label);
-            if (active)
-            {
-                dl.AddRectFilled(
-                    tl + new Vector2(slotW * 0.5f - Px(20f), tabH - Px(2f)),
-                    tl + new Vector2(slotW * 0.5f + Px(20f), tabH),
-                    ImGui.GetColorU32(ctx.Theme.Accent), Px(1f));
-            }
-        }
-        ImGui.SetCursorScreenPos(new Vector2(ImGui.GetWindowPos().X, baseY + tabH));
-    }
 }

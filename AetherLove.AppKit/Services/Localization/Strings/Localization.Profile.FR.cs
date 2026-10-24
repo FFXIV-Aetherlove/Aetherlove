@@ -66,12 +66,12 @@ internal static class ProfileFr
         ["profile.stat_loves_you"] = "vous aiment",
         ["profile.stat_matches"] = "Matchs",
         ["profile.stat_match_rate"] = "Taux de match",
-        ["profile.back_to_my"] = "← Retour",
+        ["profile.back_to_my"] = "Retour",
 
         ["profile.load_profile_failed"] = "Impossible de charger votre profil : {0}",
         ["profile.retry"] = "Réessayer",
         ["profile.saving"] = "Enregistrement…",
-        ["profile.saved"] = "Enregistré  ✓",
+        ["profile.saved"] = "Enregistré",
         ["profile.save_changes"] = "Enregistrer les modifications",
 
         ["profile.heading_character"] = "Personnage",
@@ -123,7 +123,7 @@ internal static class ProfileFr
 
         ["profile.new_photo_ready"] = "Nouvelle photo prête, pas encore enregistrée.",
         ["profile.change_photo"] = "Changer de photo",
-        ["profile.profile_picture_set"] = "Photo de profil : Définie  ✓",
+        ["profile.profile_picture_set"] = "Photo de profil: Définie",
         ["profile.no_profile_picture"] = "Aucune photo de profil définie.",
         ["profile.upload_avatar"] = "Envoyer un avatar…",
 
@@ -138,7 +138,7 @@ internal static class ProfileFr
         ["profile.sfw_mismatch_warning"] = "Notre système vérifie chaque photo. Si vous marquez une photo NSFW comme SFW, nous la mettons en attente de modération. Nous pouvons aussi suspendre votre compte.",
         ["profile.photo_ready"] = "Photo prête, pas encore enregistrée.",
         ["profile.replace"] = "Remplacer",
-        ["profile.photo_set"] = "Photo définie  ✓",
+        ["profile.photo_set"] = "Photo définie",
         ["profile.currently_nsfw"] = "Actuellement : NSFW",
         ["profile.currently_sfw"] = "Actuellement : SFW",
         ["profile.remove"] = "Supprimer",
@@ -235,5 +235,8 @@ internal static class ProfileFr
         ["profile.move_right"] = "Vers la droite",
         ["profile.move_blocked_nsfw"] = "La photo principale doit être SFW. Vous ne pouvez pas y déplacer une photo NSFW.",
         ["profile.move_blocked_unsaved"] = "Enregistrez d'abord vos modifications. Vous pourrez ensuite déplacer les photos.",
+
+        // added after update 2.8.0.0
+        ["profile.favourite_book"] = "Livre favori",
     };
 }

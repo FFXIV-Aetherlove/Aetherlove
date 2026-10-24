@@ -27,6 +27,9 @@ public interface IYapperHost
     /// NOT end-to-end encrypted, unlike the message they ride with.</summary>
     Task<YapperDmMessageDto> SendDmImageAsync(SendYapperDmImageRequest req, CancellationToken ct = default);
 
+    /// <summary>Sends a Klipy GIF in a DM by reference. Not end-to-end encrypted: the server stores the link.</summary>
+    Task<YapperDmMessageDto> SendDmGifAsync(SendYapperDmGifRequest req, CancellationToken ct = default);
+
     /// <summary>A DM picture's bytes, or null once it has expired or been removed.</summary>
     Task<byte[]?> GetDmImageAsync(Guid imageId, CancellationToken ct = default);
 
@@ -106,6 +109,9 @@ public interface IYapperHost
 
     Task SetYapLikeAsync(Guid yapId, bool liked, CancellationToken ct = default);
 
+    /// <summary>Sets the viewer's one public reaction on a yap; <see cref="YapReactionKind.None"/> clears it.</summary>
+    Task SetYapReactionAsync(Guid yapId, YapReactionKind kind, CancellationToken ct = default);
+
     Task SetYapBookmarkAsync(Guid yapId, bool bookmarked, CancellationToken ct = default);
 
     Task ReportYapAsync(Guid? yapId, Guid? profileId, string reason, CancellationToken ct = default);
@@ -134,11 +140,20 @@ public interface IYapperHost
 
     Task<YapperNotificationPageDto> GetNotificationsAsync(DateTimeOffset? cursor, CancellationToken ct = default);
 
+    /// <summary>A page of the inbox holding only <paramref name="kinds"/>; the unread total still counts every kind.</summary>
+    Task<YapperNotificationPageDto> GetNotificationsByKindAsync(DateTimeOffset? cursor, YapperNotificationKind[] kinds,
+        CancellationToken ct = default);
+
     Task MarkNotificationsReadAsync(CancellationToken ct = default);
 
     Task<AetherLove.Shared.Places.VenueCardDto> GetVenueCardAsync(Guid venueId, CancellationToken ct = default);
 
     Task<AetherLove.Shared.Levemetes.LevemeteCardDto?> GetLevemeteCardAsync(Guid adId, CancellationToken ct = default);
+
+    /// <summary>A poll card resolved for this player; null when the poll is gone or not visible to them.</summary>
+    Task<AetherLove.Shared.Polls.PollDto?> GetPollAsync(Guid pollId, CancellationToken ct = default);
+
+    Task<AetherLove.Shared.Polls.PollDto> VotePollAsync(Guid pollId, Guid[] optionIds, CancellationToken ct = default);
 
     /// <summary>Fires on a live notification push, on a background thread.</summary>
     event Action<YapperNotificationPushDto>? NotificationReceived;
@@ -146,6 +161,9 @@ public interface IYapperHost
     Task<YapperUserRowDto[]> SearchUsersAsync(string query, CancellationToken ct = default);
 
     Task<YapPageDto> SearchYapsAsync(string query, DateTimeOffset? cursor, CancellationToken ct = default);
+
+    /// <summary>An offset page of yap matches ordered Top (hot score) or Latest.</summary>
+    Task<YapSearchPageDto> SearchYapsSortedAsync(string query, YapSearchSort sort, int offset, CancellationToken ct = default);
 
     bool IsSupporter { get; }
 

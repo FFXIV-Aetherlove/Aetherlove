@@ -14,4 +14,7 @@ public static class ShareTypes
 
     /// <summary>A together-mode party invite (code-joined).</summary>
     public const string Party = "party";
+
+    /// <summary>A community poll from the Polls app; RefId is the poll id.</summary>
+    public const string Poll = "poll";
 }

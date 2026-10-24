@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using System.Text.Json;
@@ -60,6 +60,21 @@ public sealed class AccessoryDef
 
     [JsonPropertyName("height")]
     public int Height { get; set; }
+
+    [JsonPropertyName("atlasSize")]
+    public int[] AtlasSize { get; set; } = [];
+
+    /// <summary>Independent crops attached to body pins, all using <see cref="File"/>. An empty list
+    /// keeps the historical full-image path. Pixel crop/origin units are separate from logical size.</summary>
+    [JsonPropertyName("pieces")]
+    public List<AccessoryPieceDef> Pieces { get; set; } = [];
+
+    [JsonIgnore]
+    public bool HasPieces => Pieces is { Count: > 0 };
+
+    /// <summary>Reflects artwork about its grip, independently of the creature facing.</summary>
+    [JsonPropertyName("mirror")]
+    public bool Mirror { get; set; }
 
     /// <summary>True for nooks and the like, drawn behind the body instead of in front.</summary>
     [JsonPropertyName("behind")]

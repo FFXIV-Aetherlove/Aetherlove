@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Numerics;
 using AetherOS.PetKit.Engine;
 using AetherOS.Sdk;
@@ -23,7 +23,7 @@ public readonly record struct CoreTints(Vector4 Body, Vector4 Accent, Vector4 Ey
     };
 }
 
-public sealed class CoreDraw
+public sealed partial class CoreDraw
 {
     private readonly CoreAssets _assets;
     private readonly ImTextureID?[] _layerTextures;
@@ -304,8 +304,9 @@ public sealed class CoreDraw
             ? new Vector2(accessoryScale) * reach * drawPose.Scale
             : new Vector2(accessoryScale) * reach;
 
+        var flipArt = flipX != def.Mirror;
         var origin = def.OriginPoint;
-        if (flipX)
+        if (flipArt)
         {
             origin.X = def.Width - origin.X;
         }
@@ -314,8 +315,8 @@ public sealed class CoreDraw
         // Half a texel in from each edge: the sampler wraps, so sampling exactly at 0 or 1 bleeds the
         // opposite edge back in as a phantom line along an accessory that reaches its own border.
         var inset = new Vector2(0.5f / MathF.Max(1, def.Width), 0.5f / MathF.Max(1, def.Height));
-        var uv0 = new Vector2(flipX ? 1f - inset.X : inset.X, inset.Y);
-        var uv1 = new Vector2(flipX ? inset.X : 1f - inset.X, 1f - inset.Y);
+        var uv0 = new Vector2(flipArt ? 1f - inset.X : inset.X, inset.Y);
+        var uv1 = new Vector2(flipArt ? inset.X : 1f - inset.X, 1f - inset.Y);
         var accessoryColour = ImGui.ColorConvertFloat4ToU32(new Vector4(1f, 1f, 1f, alpha));
 
         // A tilted item turns about its own pin. Authored unflipped, so the lean mirrors with

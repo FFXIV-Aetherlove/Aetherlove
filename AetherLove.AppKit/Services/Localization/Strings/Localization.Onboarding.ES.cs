@@ -18,11 +18,11 @@ internal static class OnboardingEs
         ["onboarding.header_all_set"] = "¡Todo listo!",
         ["onboarding.header_default"] = "AetherLove",
 
-        ["onboarding.back"] = "← Atrás",
+        ["onboarding.back"] = "Atrás",
         ["onboarding.saving"] = "Guardando…",
-        ["onboarding.start_swiping"] = "Empezar a deslizar →",
-        ["onboarding.finish"] = "Finalizar →",
-        ["onboarding.retry"] = "Reintentar →",
+        ["onboarding.start_swiping"] = "Empezar a deslizar",
+        ["onboarding.finish"] = "Finalizar",
+        ["onboarding.retry"] = "Reintentar",
         ["onboarding.next"] = "Siguiente",
         ["onboarding.could_not_assemble"] = "No se pudo preparar {0}: {1}",
         ["onboarding.select_photo"] = "Seleccionar foto",
@@ -36,7 +36,7 @@ internal static class OnboardingEs
         ["onboarding.how1_title"] = "Crea tu perfil",
         ["onboarding.how1_body"] = "Cuéntanos sobre tu personaje: su raza, servidor, idiomas y lo que buscas. Sube una foto de retrato. Esta es tu carta de presentación.",
         ["onboarding.how2_title"] = "Explora el mazo",
-        ["onboarding.how2_body"] = "Cada vez que abras el mazo verás una pila de tarjetas de perfil. Desliza a la derecha (o toca ♥) para mostrar interés. Desliza a la izquierda (o toca X) para pasar.",
+        ["onboarding.how2_body"] = "Cada vez que abras el mazo verás una pila de tarjetas de perfil. Desliza a la derecha (o toca el corazón) para mostrar interés. Desliza a la izquierda (o toca X) para pasar.",
         ["onboarding.how3_title"] = "Define tus preferencias",
         ["onboarding.how3_body"] = "Elige la raza, la región, los idiomas y los intereses que te gustaría encontrar en una coincidencia. Cuanto más específico seas, mejores serán las coincidencias que verás.",
         ["onboarding.how4_title"] = "¡Coincide!",
@@ -306,10 +306,10 @@ internal static class OnboardingEs
         ["onboarding.finished_verification_body"] = "Nuestro equipo de moderación revisará tu perfil en un plazo de 24 horas. Durante este tiempo tu perfil está totalmente activo: puedes explorar, coincidir y chatear de inmediato.",
         ["onboarding.finished_verification_note"] = "Solo nos pondremos en contacto si hay algún problema con tu perfil o tus imágenes.",
         ["onboarding.finished_swiping_heading"] = "Empieza a deslizar",
-        ["onboarding.finished_swiping_body"] = "Ve al mazo para explorar perfiles. Toca ♥ en alguien que te interese. Cuando esa persona también toque ♥, ¡es una coincidencia! Se abre un chat privado automáticamente.",
+        ["onboarding.finished_swiping_body"] = "Ve al mazo para explorar perfiles. Toca el corazón en alguien que te interese. Cuando esa persona también toque el corazón, ¡es una coincidencia! Se abre un chat privado automáticamente.",
         ["onboarding.finished_rejected_heading"] = "Si se rechaza una imagen",
         ["onboarding.finished_rejected_body"] = "Si alguna de tus imágenes infringe nuestras pautas durante la revisión, recibirás una notificación. La imagen se eliminará y se te pedirá que la reemplaces. Mientras tanto, tu perfil sigue activo.",
-        ["onboarding.finished_good_luck"] = "¡Mucha suerte ahí fuera, AetherLove está de tu parte! ♥",
+        ["onboarding.finished_good_luck"] = "¡Mucha suerte ahí fuera, AetherLove está de tu parte!",
 
         // Step 10 - Preferences
         ["onboarding.prefs_intro"] = "Haz que AetherLove sea tuyo: elige un tema de color y un tamaño de teléfono. Puedes cambiar ambos en cualquier momento en los Ajustes.",
@@ -358,5 +358,8 @@ internal static class OnboardingEs
         ["onboarding.hero_done_sub"] = "Tu perfil está listo. Es hora de empezar a deslizar.",
         ["onboarding.opt_section_favourites"] = "Favoritos de FFXIV",
         ["onboarding.opt_section_availability"] = "Cuándo sueles estar",
+
+        // added after update 2.8.0.0
+        ["onboarding.opt_fav_book"] = "Libro favorito",
     };
 }

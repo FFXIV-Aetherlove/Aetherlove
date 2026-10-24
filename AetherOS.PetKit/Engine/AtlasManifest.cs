@@ -156,6 +156,11 @@ public sealed class AtlasManifest
     [JsonPropertyName("strands")]
     public StrandDef? Strands { get; set; }
 
+    /// <summary>True on a shell that draws its own ears (Blaze, Jitter): worn ear models are then drawn
+    /// after the body instead of behind it, so a worn ear covers the drawn one.</summary>
+    [JsonPropertyName("earsFront")]
+    public bool EarsFront { get; set; }
+
     /// <summary>The arm the hand rig draws. Never null: a manifest that says nothing gets the
     /// shipped defaults, so one tuned limb reaches every shell and a shell overrides only the
     /// fields it disagrees with.</summary>

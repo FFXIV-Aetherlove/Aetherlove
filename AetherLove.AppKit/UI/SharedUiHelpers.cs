@@ -375,6 +375,35 @@ internal static class SharedUiHelpers
 
     internal static void PopThemeButton() => ImGui.PopStyleColor(3);
 
+    private static readonly Dictionary<string, float> UpwardPopupHeights = new();
+
+    /// <summary>Makes an open popup grow upward from the item just submitted, its bottom-left corner on the
+    /// item's top-left. ImGui places a popup at the mouse and clamps it only to the viewport, so a menu opened
+    /// from a phone's bottom bar otherwise spills past the screen. Call right after the button, in the same ID
+    /// scope as the popup's <c>BeginPopup</c>, and end the popup's content with <see cref="ClosePopupUpward"/>.
+    /// The height is the content measured last frame: ImGui caps an auto-fitted popup anchored this way short of
+    /// its content and scrolls the last row out of sight.</summary>
+    internal static void OpenPopupUpward(string popupId)
+    {
+        if (!ImGui.IsPopupOpen(popupId))
+        {
+            UpwardPopupHeights.Remove(popupId);
+            return;
+        }
+        ImGui.SetNextWindowPos(ImGui.GetItemRectMin(), ImGuiCond.Always, new Vector2(0f, 1f));
+        if (UpwardPopupHeights.TryGetValue(popupId, out var height))
+        {
+            ImGui.SetNextWindowSize(new Vector2(0f, height), ImGuiCond.Always);
+        }
+    }
+
+    /// <summary>Records the content height of a popup opened with <see cref="OpenPopupUpward"/>. Call last
+    /// inside the popup, just before <c>EndPopup</c>.</summary>
+    internal static void ClosePopupUpward(string popupId)
+    {
+        UpwardPopupHeights[popupId] = ImGui.GetCursorPosY() - ImGui.GetStyle().ItemSpacing.Y + ImGui.GetStyle().WindowPadding.Y;
+    }
+
     /// <summary>Show the pointer-hand cursor while the item just submitted is hovered. Call right after a
     /// button/InvisibleButton so it targets that item; ImGui doesn't do this for buttons on its own.</summary>
     internal static void HandOnHover()
@@ -827,17 +856,46 @@ internal static class SharedUiHelpers
         ImGui.PopStyleColor(3);
     }
 
-    internal static void OpenDiscord(string? url = null)
+    internal static void OpenDiscord(string? url = null) => OpenUrl(url ?? DiscordInvite);
+
+    internal static void OpenUrl(string url)
     {
         try
         {
-            System.Diagnostics.Process.Start(
-                new System.Diagnostics.ProcessStartInfo(url ?? DiscordInvite) { UseShellExecute = true });
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
         }
         catch (Exception ex)
         {
-            UiHost.Log.Warning(ex, "[SharedUiHelpers] Failed to open Discord invite.");
+            UiHost.Log.Warning(ex, $"[SharedUiHelpers] Failed to open {url}.");
         }
+    }
+
+    /// <summary>A one-line link at <paramref name="at"/> that opens <paramref name="url"/> in the browser: accent
+    /// text with an external-link glyph, underlined on hover. Leaves the cursor below it and returns its height.</summary>
+    internal static float DrawTextLink(string id, string label, string url, Vector2 at, float alpha = 1f)
+    {
+        var size = ImGui.CalcTextSize(label);
+        var iconPx = Px(11f);
+        var gap = Px(6f);
+        ImGui.SetCursorScreenPos(at);
+        var clicked = ImGui.InvisibleButton($"##{id}", new Vector2(size.X + gap + iconPx, size.Y));
+        var hovered = ImGui.IsItemHovered();
+        HandOnHover();
+
+        var dl = ImGui.GetWindowDrawList();
+        var col = ImGui.ColorConvertFloat4ToU32(ThemeService.Current.Accent with { W = (hovered ? 1f : 0.85f) * alpha });
+        dl.AddText(at, col, label);
+        if (hovered)
+        {
+            dl.AddLine(at + new Vector2(0f, size.Y), at + new Vector2(size.X, size.Y), col);
+        }
+        IconDraw.AddCentered(dl, FontAwesomeIcon.ExternalLinkAlt, iconPx,
+            new Vector2(at.X + size.X + gap + iconPx * 0.5f, at.Y + size.Y * 0.5f), col);
+        if (clicked)
+        {
+            OpenUrl(url);
+        }
+        return size.Y;
     }
 
     internal static void DrawWarningCard(string text, float width)
@@ -976,6 +1034,44 @@ internal static class SharedUiHelpers
             ImGui.PopStyleColor(2);
         }
         return dismissed;
+    }
+
+    /// <summary>A destructive yes/no confirmation drawn as an in-page overlay: trash header, body, Cancel and a
+    /// red confirm button. Returns true when confirmed, false when cancelled or the scrim is tapped, and null
+    /// while it is still open. Draw it after the screen's content.</summary>
+    internal static bool? DrawDangerConfirm(string id, ref float panelH, float fallbackH, float width,
+                                            string title, string body, string confirmLabel)
+    {
+        bool? result = null;
+        var dismissed = DrawPageOverlayPanel(id, ImGui.GetWindowPos(), ImGui.GetWindowSize(), ref panelH, fallbackH,
+            innerW =>
+            {
+                ImGui.PushTextWrapPos(innerW);
+                Widgets.ModalUi.Header(innerW, FontAwesomeIcon.Trash, title, UiColors.Danger);
+                ImGui.TextColored(UiColors.Body, body);
+                ImGui.Spacing();
+                ImGui.Spacing();
+                var btnW = (innerW - Px(8f)) * 0.5f;
+                PushThemeButton(ThemeService.Current);
+                ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, Px(8f));
+                if (Button($"{Loc.T("common.cancel")}##{id}Cancel", new Vector2(btnW, Px(30f))))
+                {
+                    result = false;
+                }
+                ImGui.PopStyleVar();
+                PopThemeButton();
+                ImGui.SameLine(0f, Px(8f));
+                PushDangerButton();
+                ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, Px(8f));
+                if (Button($"{confirmLabel}##{id}Ok", new Vector2(btnW, Px(30f))))
+                {
+                    result = true;
+                }
+                ImGui.PopStyleVar();
+                ImGui.PopStyleColor(3);
+                ImGui.PopTextWrapPos();
+            }, panelWidth: width);
+        return result ?? (dismissed ? false : null);
     }
 
     internal static int IndexOf<T>(T[] arr, T value, int fallback)

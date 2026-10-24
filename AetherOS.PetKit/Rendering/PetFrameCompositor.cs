@@ -2,21 +2,27 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
-using AetherOS.PetKit.Rendering;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
-namespace AetherLove.Services;
+namespace AetherOS.PetKit.Rendering;
 
-/// <summary>Paints the creature back into a selfie.
+/// <summary>Paints the creature into a bitmap.
 /// <para>The floating creature is an ImGui overlay, and ImGui renders AFTER the backbuffer read a capture
 /// takes, so it is never in the shot. Rather than a second renderer that would drift from the real one,
 /// <see cref="PetFrameRecorder"/> records the geometry the creature actually drew and this replays it into
 /// the captured bitmap. Everything here is deliberately small and exact: nearest-neighbour sampling of the
-/// same atlases, the same per-quad tint multiply, and source-over compositing.</para></summary>
-internal static class PetSelfieCompositor
+/// same atlases, the same per-quad tint multiply, and source-over compositing.</para>
+/// <para>The same replay bakes the home-screen tile picture, so it runs off the draw thread as well as on
+/// it and the atlas cache is gated.</para></summary>
+public static class PetFrameCompositor
 {
     private static readonly Dictionary<string, Image<Rgba32>?> Atlases = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly object Gate = new();
+
+    /// <summary>Where a layer that could not be painted is reported. Unset, the layer is skipped in
+    /// silence: this assembly has no logger of its own.</summary>
+    public static Action<Exception, string>? OnError { get; set; }
 
     /// <summary>Draws the recorded frame into <paramref name="shot"/>. <paramref name="scale"/> converts
     /// screen pixels (what was recorded) into image pixels (what was captured); they differ whenever the
@@ -27,26 +33,42 @@ internal static class PetSelfieCompositor
         IReadOnlyList<PetStroke> strokes,
         Vector2 scale)
     {
-        foreach (var quad in quads)
+        lock (Gate)
         {
-            try
+            var quadIndex = 0;
+            var strokeIndex = 0;
+            // Atlas attachments and line-art anatomy must retain the actual submission order:
+            // replaying every image before every path puts front headwear underneath the body.
+            while (quadIndex < quads.Count || strokeIndex < strokes.Count)
             {
-                DrawQuad(shot, quad, scale);
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.Warning(ex, "[Selfie] a creature layer could not be painted.");
-            }
-        }
-        foreach (var stroke in strokes)
-        {
-            try
-            {
-                DrawPath(shot, stroke, scale);
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.Warning(ex, "[Selfie] a creature path could not be painted.");
+                var drawQuad = quadIndex < quads.Count && (strokeIndex >= strokes.Count
+                    || quads[quadIndex].DrawOrder < 0
+                    || (strokes[strokeIndex].DrawOrder >= 0
+                        && quads[quadIndex].DrawOrder < strokes[strokeIndex].DrawOrder));
+                if (drawQuad)
+                {
+                    try
+                    {
+                        DrawQuad(shot, quads[quadIndex], scale);
+                    }
+                    catch (Exception ex)
+                    {
+                        OnError?.Invoke(ex, "a creature layer could not be painted.");
+                    }
+                    quadIndex++;
+                }
+                else
+                {
+                    try
+                    {
+                        DrawPath(shot, strokes[strokeIndex], scale);
+                    }
+                    catch (Exception ex)
+                    {
+                        OnError?.Invoke(ex, "a creature path could not be painted.");
+                    }
+                    strokeIndex++;
+                }
             }
         }
     }
@@ -55,11 +77,14 @@ internal static class PetSelfieCompositor
     /// are large, so holding them between shots would be paying rent on nothing.</summary>
     public static void Forget()
     {
-        foreach (var image in Atlases.Values)
+        lock (Gate)
         {
-            image?.Dispose();
+            foreach (var image in Atlases.Values)
+            {
+                image?.Dispose();
+            }
+            Atlases.Clear();
         }
-        Atlases.Clear();
     }
 
     private static Image<Rgba32>? Atlas(string path)
@@ -78,7 +103,7 @@ internal static class PetSelfieCompositor
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning(ex, "[Selfie] atlas {Path} could not be read.", path);
+            OnError?.Invoke(ex, $"atlas {path} could not be read.");
         }
         Atlases[path] = image;
         return image;
@@ -105,14 +130,24 @@ internal static class PetSelfieCompositor
         }
 
         var tint = Unpack(quad.Colour);
+        var affine = quad.Corners is { Length: >= 4 };
+        var pin = affine ? quad.Corners![0] * scale : min;
+        var axisU = affine ? (quad.Corners![1] * scale) - pin : new Vector2(width, 0f);
+        var axisV = affine ? (quad.Corners![3] * scale) - pin : new Vector2(0f, height);
+        var determinant = (axisU.X * axisV.Y) - (axisU.Y * axisV.X);
+        if (MathF.Abs(determinant) < 0.0001f)
+        {
+            return;
+        }
         for (var y = Math.Max(0, y0); y < Math.Min(shot.Height, y1); y++)
         {
             var row = shot.Frames.RootFrame.PixelBuffer.DangerousGetRowSpan(y);
             // Sampled at the pixel CENTRE, so a quad landing on a half pixel does not shift a whole one.
-            var v = ((y + 0.5f) - min.Y) / height;
             for (var x = Math.Max(0, x0); x < Math.Min(shot.Width, x1); x++)
             {
-                var u = ((x + 0.5f) - min.X) / width;
+                var delta = new Vector2(x + 0.5f, y + 0.5f) - pin;
+                var u = ((delta.X * axisV.Y) - (delta.Y * axisV.X)) / determinant;
+                var v = ((axisU.X * delta.Y) - (axisU.Y * delta.X)) / determinant;
                 if (u is < 0f or > 1f || v is < 0f or > 1f)
                 {
                     continue;

@@ -866,65 +866,17 @@ public partial class PlacesScreen
         {
             return;
         }
-        var windowPos = ImGui.GetWindowPos();
-        var windowSize = ImGui.GetWindowSize();
-        var dl = ImGui.GetWindowDrawList();
-        dl.AddRectFilled(windowPos, windowPos + windowSize,
-            ImGui.ColorConvertFloat4ToU32(new Vector4(0f, 0f, 0f, 0.55f)));
-
-        ImGui.SetCursorScreenPos(windowPos);
-        if (ImGui.InvisibleButton("##delReviewScrim", windowSize))
+        var answer = DrawDangerConfirm("placesDelReview", ref _confirmPanelHeight, Px(170f), Px(272f),
+            Loc.T("places.review_delete_title"), Loc.T("places.review_delete_body"), Loc.T("places.review_delete"));
+        if (answer is null)
         {
-            _confirmDeleteReview = false;
+            return;
         }
-
-        var w = Px(272f);
-        var pad = Px(16f, 16f);
-        var h = _confirmPanelHeight > 0f ? _confirmPanelHeight : Px(170f);
-        var panelPos = windowPos + (windowSize - new Vector2(w, h)) * 0.5f;
-
-        ImGui.SetCursorScreenPos(panelPos);
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, new Vector4(0.11f, 0.10f, 0.13f, 1f));
-        ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.32f, 0.30f, 0.38f, 0.65f));
-        ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, Px(12f));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, pad);
-        using (var child = ImRaii.Child("##delReviewPanel", new Vector2(w, h), true,
-                   ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.AlwaysUseWindowPadding))
+        _confirmDeleteReview = false;
+        if (answer == true)
         {
-            if (child.Success)
-            {
-                var innerW = ImGui.GetContentRegionAvail().X;
-                ImGui.PushTextWrapPos(innerW);
-                Widgets.ModalUi.Header(innerW, FontAwesomeIcon.Trash,
-                    Loc.T("places.review_delete_title"), UiColors.Danger);
-                ImGui.TextColored(UiColors.Body, Loc.T("places.review_delete_body"));
-                ImGui.Spacing();
-                ImGui.Spacing();
-                var btnW = (innerW - Px(8f)) * 0.5f;
-                PushThemeButton(ThemeService.Current);
-                ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, Px(8f));
-                if (SharedUiHelpers.Button(Loc.T("common.cancel"), new Vector2(btnW, Px(30f))))
-                {
-                    _confirmDeleteReview = false;
-                }
-                ImGui.PopStyleVar();
-                PopThemeButton();
-                ImGui.SameLine(0f, Px(8f));
-                PushDangerButton();
-                ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, Px(8f));
-                if (SharedUiHelpers.Button(Loc.T("places.review_delete"), new Vector2(btnW, Px(30f))))
-                {
-                    _confirmDeleteReview = false;
-                    DeleteMyReview();
-                }
-                ImGui.PopStyleVar();
-                ImGui.PopStyleColor(3);
-                ImGui.PopTextWrapPos();
-                _confirmPanelHeight = ImGui.GetCursorPosY() + pad.Y;
-            }
+            DeleteMyReview();
         }
-        ImGui.PopStyleVar(2);
-        ImGui.PopStyleColor(2);
     }
 
     private void DeleteMyReview()

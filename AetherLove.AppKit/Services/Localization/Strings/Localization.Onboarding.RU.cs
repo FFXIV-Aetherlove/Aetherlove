@@ -18,11 +18,11 @@ internal static class OnboardingRu
         ["onboarding.header_all_set"] = "Всё готово!",
         ["onboarding.header_default"] = "AetherLove",
 
-        ["onboarding.back"] = "← Назад",
+        ["onboarding.back"] = "Назад",
         ["onboarding.saving"] = "Сохранение…",
-        ["onboarding.start_swiping"] = "Начать листать →",
-        ["onboarding.finish"] = "Завершить →",
-        ["onboarding.retry"] = "Повторить →",
+        ["onboarding.start_swiping"] = "Начать листать",
+        ["onboarding.finish"] = "Завершить",
+        ["onboarding.retry"] = "Повторить",
         ["onboarding.next"] = "Далее",
         ["onboarding.could_not_assemble"] = "Не удалось собрать {0}: {1}",
         ["onboarding.select_photo"] = "Выбрать фото",
@@ -36,7 +36,7 @@ internal static class OnboardingRu
         ["onboarding.how1_title"] = "Создайте профиль",
         ["onboarding.how1_body"] = "Расскажите нам о своём персонаже: раса, сервер, языки и то, что вы ищете. Загрузите портретное фото. Это ваша визитная карточка.",
         ["onboarding.how2_title"] = "Просматривайте колоду",
-        ["onboarding.how2_body"] = "Каждый раз, открывая колоду, вы увидите стопку карточек профилей. Свайпните вправо (или нажмите ♥), чтобы поставить 'нравится'. Свайпните влево (или нажмите X), чтобы пропустить.",
+        ["onboarding.how2_body"] = "Каждый раз, открывая колоду, вы увидите стопку карточек профилей. Свайпните вправо (или нажмите сердечко), чтобы поставить 'нравится'. Свайпните влево (или нажмите X), чтобы пропустить.",
         ["onboarding.how3_title"] = "Задайте предпочтения",
         ["onboarding.how3_body"] = "Выберите расу, регион, языки и интересы, которые вы хотели бы видеть у потенциальной пары. Чем точнее вы укажете, тем точнее будут пары по вашим предпочтениям.",
         ["onboarding.how4_title"] = "Пара!",
@@ -306,10 +306,10 @@ internal static class OnboardingRu
         ["onboarding.finished_verification_body"] = "Ваш профиль будет проверен нашими модераторами в течение 24 часов. В это время ваш профиль полностью активен: вы можете просматривать, находить пары и общаться прямо сейчас.",
         ["onboarding.finished_verification_note"] = "Мы свяжемся с вами только в случае нарушений правил вашим профилем или изображением.",
         ["onboarding.finished_swiping_heading"] = "Начните листать",
-        ["onboarding.finished_swiping_body"] = "Перейдите в колоду, чтобы просматривать профили. Нажмите ♥ на том, кто вам интересен. Когда они ответят ♥, это пара! Приватный чат откроется автоматически.",
+        ["onboarding.finished_swiping_body"] = "Перейдите в колоду, чтобы просматривать профили. Нажмите сердечко на том, кто вам интересен. Когда вам ответят сердечком, это пара! Приватный чат откроется автоматически.",
         ["onboarding.finished_rejected_heading"] = "Если изображение отклонено",
         ["onboarding.finished_rejected_body"] = "Если какое-либо из ваших изображений нарушит наши правила при проверке, вы получите уведомление. Изображение будет удалено, и вас попросят его заменить. Тем временем ваш профиль остаётся активным.",
-        ["onboarding.finished_good_luck"] = "Удачи! AetherLove держит за вас кулачки! ♥",
+        ["onboarding.finished_good_luck"] = "Удачи! AetherLove держит за вас кулачки!",
 
         // Step 10 - Preferences
         ["onboarding.prefs_intro"] = "Настройте AetherLove под себя: выберите цветовую тему и размер телефона. Оба параметра можно изменить в любой момент в настройках.",
@@ -358,5 +358,8 @@ internal static class OnboardingRu
         ["onboarding.hero_done_sub"] = "Твой профиль готов. Пора листать анкеты.",
         ["onboarding.opt_section_favourites"] = "Любимое в FFXIV",
         ["onboarding.opt_section_availability"] = "Когда ты онлайн",
+
+        // added after update 2.8.0.0
+        ["onboarding.opt_fav_book"] = "Любимая книга",
     };
 }

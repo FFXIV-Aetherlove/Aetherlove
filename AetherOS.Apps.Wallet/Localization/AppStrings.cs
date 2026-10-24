@@ -136,6 +136,8 @@ public static class AppStrings
         // added after update 2.7.0
         ["os.wallet_action_staff_correction"] = "Staff correction",
         ["os.wallet_action_starlight_cup"] = "Starlight Cup",
+        // added after update 2.7.2 (polls)
+        ["os.wallet_action_poll_vote"] = "Voted in a poll",
     };
 
     private static readonly IReadOnlyDictionary<string, string> De = new Dictionary<string, string>
@@ -269,6 +271,8 @@ public static class AppStrings
         // added after update 2.7.0
         ["os.wallet_action_staff_correction"] = "Korrektur vom Team",
         ["os.wallet_action_starlight_cup"] = "Sternenlicht-Pokal",
+        // added after update 2.7.2 (polls)
+        ["os.wallet_action_poll_vote"] = "Bei einer Umfrage abgestimmt",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Es = new Dictionary<string, string>
@@ -402,6 +406,8 @@ public static class AppStrings
         // added after update 2.7.0
         ["os.wallet_action_staff_correction"] = "Corrección del equipo",
         ["os.wallet_action_starlight_cup"] = "Copa Estelar",
+        // added after update 2.7.2 (polls)
+        ["os.wallet_action_poll_vote"] = "Votaste en una encuesta",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Fr = new Dictionary<string, string>
@@ -535,6 +541,8 @@ public static class AppStrings
         // added after update 2.7.0
         ["os.wallet_action_staff_correction"] = "Correction de l'équipe",
         ["os.wallet_action_starlight_cup"] = "Coupe des étoiles",
+        // added after update 2.7.2 (polls)
+        ["os.wallet_action_poll_vote"] = "Vote à un sondage",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Pt = new Dictionary<string, string>
@@ -668,6 +676,8 @@ public static class AppStrings
         // added after update 2.7.0
         ["os.wallet_action_staff_correction"] = "Correção da equipa",
         ["os.wallet_action_starlight_cup"] = "Taça Estelar",
+        // added after update 2.7.2 (polls)
+        ["os.wallet_action_poll_vote"] = "Votou em uma enquete",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Ru = new Dictionary<string, string>
@@ -801,6 +811,8 @@ public static class AppStrings
         // added after update 2.7.0
         ["os.wallet_action_staff_correction"] = "Исправление от команды",
         ["os.wallet_action_starlight_cup"] = "Звёздный кубок",
+        // added after update 2.7.2 (polls)
+        ["os.wallet_action_poll_vote"] = "Голос в опросе",
     };
 
     public static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Packs =

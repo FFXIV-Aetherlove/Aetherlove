@@ -120,6 +120,7 @@ public sealed partial class EchoWindow : Window, IDisposable
     private readonly EchoHostLocator _locator;
     private readonly AetherHubContext _hub;
     private readonly Configuration _config;
+    private readonly Services.Endpoints.ServerEndpoints _endpoints;
 
     /// <summary>Hub continuations marshalled onto the draw thread; drained at the top of Draw.</summary>
     private readonly ConcurrentQueue<Action> _uiActions = new();
@@ -204,8 +205,10 @@ public sealed partial class EchoWindow : Window, IDisposable
         AetherHubContext hub,
         Configuration config,
         AetherOS.Sdk.IAppCapabilities caps,
+        Services.Endpoints.ServerEndpoints endpoints,
         Action openTranslationSettings) : base("Echo###AetherEcho", FullFlags)
     {
+        _endpoints = endpoints;
         _caps = caps;
         _translate = new TranslateUi("echochat", caps.Translation, openTranslationSettings);
         _host = host;
@@ -903,8 +906,8 @@ public sealed partial class EchoWindow : Window, IDisposable
         return true;
     }
 
-    private static string WatchPageUrl() =>
-        new Uri(new Uri(AetherConstants.ServerBaseUrl), WatchPagePath).ToString();
+    private string WatchPageUrl() =>
+        new Uri(_endpoints.Current, WatchPagePath).ToString();
 
     /// <summary>Moves a running player onto a freshly installed build; a closed window needs nothing, the
     /// next open resolves the new exe by itself. The installer completes on a worker thread, so the

@@ -9,12 +9,15 @@ using Dalamud.Interface.Utility.Raii;
 namespace AetherOS.Apps.Racer.Screens;
 
 /// <summary>The party's waiting room: race day with the lights down, the roster, and whichever of
-/// join, begin or cancel this member is allowed. The host begins it; everyone else waits, and the
-/// app takes them all to the stage on the same gun.</summary>
+/// join, begin or cancel this member is allowed. Opening a gathering and joining one both go through
+/// the race hand screen first, so every racer brings the cards they chose. The host begins it; everyone
+/// else waits, and the app takes them all to the stage on the same gun.</summary>
 internal sealed class WaitingRoomScreen(
     IRacerHost host,
     IAppCapabilities caps,
-    Action back)
+    Action back,
+    Action pickHandToStart,
+    Action<Guid> pickHandToJoin)
 {
     private LumiRaceStateDto? _state;
     private LumiRaceStateDto? _pending;
@@ -23,6 +26,8 @@ internal sealed class WaitingRoomScreen(
 
     public void OnShow()
     {
+        _error = null;
+        _busy = false;
         Refresh();
     }
 
@@ -44,11 +49,9 @@ internal sealed class WaitingRoomScreen(
 
         var size = ImGui.GetWindowSize();
         var party = caps.Party;
-        // Only a gathering is a lobby. A begun run stays Active until the sweep resolves it a few
-        // minutes after the race, and reading that as a lobby showed the finished roster as
-        // "2 of 2 joined" with a start button the server was always going to refuse.
+        // Only a gathering is a lobby. A begun run reads as no lobby at all: the host may gather the
+        // next race as soon as the last one crosses the line, and the server releases the old run then.
         var live = host.PartyRun ?? _state?.PartyRun;
-        var running = live is { Status: (short)LumiRacePartyRunStatus.Active };
         var run = live is { Status: (short)LumiRacePartyRunStatus.Gathering } ? live : null;
 
         var joined = 0;
@@ -80,7 +83,7 @@ internal sealed class WaitingRoomScreen(
         ImGui.Dummy(new Vector2(1f, Px(10)));
         DrawRoster(ctx, run);
         ImGui.Dummy(new Vector2(1f, Px(14)));
-        DrawActions(ctx, run, party, mine, joined, running);
+        DrawActions(ctx, run, party, mine, joined);
 
         if (_error is { } error)
         {
@@ -114,24 +117,17 @@ internal sealed class WaitingRoomScreen(
     }
 
     private void DrawActions(OsAppContext ctx, LumiRacePartyRunDto? run, IPartyState party, bool mine,
-        int joinedCount, bool running)
+        int joinedCount)
     {
         if (run is null)
         {
             if (party.AmHost)
             {
-                // A just-finished race keeps its run Active until the sweep resolves it, and the server
-                // refuses a second gathering while one exists; the button says so instead of erroring.
-                var wait = running ? ctx.Localize("os.racer_party_running") : null;
-                if (GrandstandFrame.ActionButton(ctx, host, "##racerPartyStart", ctx.Localize("os.racer_party_start"), !_busy, wait))
+                if (GrandstandFrame.ActionButton(ctx, host, "##racerPartyStart", ctx.Localize("os.racer_party_start"), !_busy))
                 {
-                    Call(() => host.StartPartyGatherAsync()!);
+                    pickHandToStart();
                 }
                 RacerChrome.CenteredMuted(ctx.Localize("os.racer_party_bonus_hint"));
-            }
-            else if (running)
-            {
-                RacerChrome.CenteredMuted(ctx.Localize("os.racer_party_running"));
             }
             return;
         }
@@ -140,7 +136,7 @@ internal sealed class WaitingRoomScreen(
         {
             if (GrandstandFrame.ActionButton(ctx, host, "##racerPartyJoin", ctx.Localize("os.racer_party_join"), !_busy))
             {
-                Call(async () => await host.JoinPartyRunAsync(run.RunId));
+                pickHandToJoin(run.RunId);
             }
             return;
         }
@@ -190,6 +186,7 @@ internal sealed class WaitingRoomScreen(
         {
             try
             {
+                await host.RefreshPartyRunAsync().ConfigureAwait(false);
                 _pending = await host.GetStateAsync().ConfigureAwait(false);
             }
             catch (Exception ex)

@@ -38,7 +38,8 @@ public partial class OnboardingScreen
             FavoriteFFCharacter: _favoriteFFCharacter,
             WeekdayHoursMask: HoursToMask(_weekdayHours),
             WeekendHoursMask: HoursToMask(_weekendHours),
-            SyncTool: MaskOr(SyncToolValues, _syncToolsSelected, (a, b) => (SyncTool)((short)a | (short)b)));
+            SyncTool: MaskOr(SyncToolValues, _syncToolsSelected, (a, b) => (SyncTool)((short)a | (short)b)),
+            FavoriteBook: _favoriteBook);
     }
 
     /// <summary>One slot's upload inputs, snapshotted on the UI thread.</summary>

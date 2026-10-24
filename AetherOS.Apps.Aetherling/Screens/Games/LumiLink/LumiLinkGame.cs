@@ -116,11 +116,17 @@ internal sealed class LumiLinkGame : IPetGame
     private static readonly Vector4[] KindColours = LumiLinkPieces.KindColours;
     private static readonly Vector4 Gold = new(0.98f, 0.82f, 0.36f, 1f);
 
+    /// <summary>The theme every board wears, or <see cref="LumiLinkPieces.RandomTiles"/> for a random one
+    /// per run that changes at every level. Read at reset and at each level, so a pick made mid-run lands
+    /// on the next run.</summary>
+    public int Tiles { get; set; } = LumiLinkPieces.RandomTiles;
+
     private Phase _phase = Phase.Idle;
     private float _phaseT;
     private Random _rng = new();
     private int _theme;
     private int _nextTheme;
+    private bool _swayPending;
     private float _timeLeft;
     private float _frozenLeft;
     private int _score;
@@ -188,7 +194,7 @@ internal sealed class LumiLinkGame : IPetGame
         }
         _phase = Phase.Idle;
         _phaseT = 0f;
-        _theme = rng.Next(Themes);
+        _theme = FixedTheme ?? rng.Next(Themes);
         _timeLeft = GameScoring.LumiLinkStartSeconds;
         _frozenLeft = 0f;
         _score = 0;
@@ -445,12 +451,13 @@ internal sealed class LumiLinkGame : IPetGame
                 break;
 
             case Phase.Sway:
-                if ((reduce || _phaseT >= SwaySeconds * 0.5f) && _theme != _nextTheme)
+                if ((reduce || _phaseT >= SwaySeconds * 0.5f) && _swayPending)
                 {
                     // A new level is a new board, but the specials standing on the old one were earned:
                     // they are read off before it goes and laid onto random tiles of the new one.
                     var carried = _board.Specials();
                     _theme = _nextTheme;
+                    _swayPending = false;
                     _board.Reset(_rng);
                     _board.Scatter(carried);
                     _queue.Clear();
@@ -827,7 +834,8 @@ internal sealed class LumiLinkGame : IPetGame
         _timeLeft = GameScoring.LumiLinkStartSeconds;
         _frozenLeft = 0f;
         _score += GameScoring.LumiLinkLevelUpBonus;
-        _nextTheme = (_theme + 1) % Themes;
+        _nextTheme = FixedTheme ?? (_theme + 1 + _rng.Next(Themes - 1)) % Themes;
+        _swayPending = true;
         _phase = Phase.Sway;
         _phaseT = 0f;
         _lumiHopVy = -320f;
@@ -993,6 +1001,8 @@ internal sealed class LumiLinkGame : IPetGame
             dl.AddText(new Vector2(barX, barY + barH + 4f), Look.U32(KindColours[2]), frozen);
         }
     }
+
+    private int? FixedTheme => Tiles is >= 0 and < Themes ? Tiles : null;
 
     private void DrawBoardBack(ImDrawListPtr dl, Vector2 gtl, float gridW, float gridH, float tile)
     {

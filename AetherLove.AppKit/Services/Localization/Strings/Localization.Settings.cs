@@ -16,7 +16,7 @@ internal static class SettingsEn
         ["settings.menu_appearance"] = "Phone appearance",
         ["settings.menu_chat_colors"] = "Chat appearance",
         ["settings.section_theme"] = "Theme",
-        ["settings.back_arrow"] = "← Back",
+        ["settings.back_arrow"] = "Back",
         ["settings.chat_own_bg"] = "Own chat background",
         ["settings.chat_own_fg"] = "Own chat text",
         ["settings.chat_peer_bg"] = "Peer chat background",
@@ -87,7 +87,7 @@ internal static class SettingsEn
         // Moderator messages
         ["settings.modmsg_title"] = "Moderator messages",
         ["settings.no_modmsg"] = "No messages on file.",
-        ["settings.back_to_settings_arrow"] = "← Back to settings",
+        ["settings.back_to_settings_arrow"] = "Back to settings",
 
         // Feedback flow
         ["settings.back_to_settings"] = "Back to settings",
@@ -307,5 +307,8 @@ internal static class SettingsEn
         ["account.verified"] = "Verified",
         ["account.key_changed"] = "The encryption keys changed. Compare the code again.",
         ["account.compared"] = "I compared the code",
+        // added after update 2.7.2 (gifs)
+        ["settings.gifs_load"] = "Load GIFs",
+        ["settings.gifs_help"] = "GIFs come from KLIPY. When a GIF loads, KLIPY can see your IP address.",
     };
 }

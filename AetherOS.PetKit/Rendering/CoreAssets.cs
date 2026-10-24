@@ -33,7 +33,7 @@ public sealed class CoreAssets
 
     private const string ManifestFile = "manifest.json";
     private const string BesideAssemblyRoot = "Media";
-    private const string BesideAssemblyLeaf = "unknown";
+    private const string BesideAssemblyLeaf = "aetherling";
 
     private CoreAssets(string sheetDirectory, AtlasManifest manifest)
     {

@@ -59,7 +59,7 @@ public interface IRacerHost
     /// <summary>A store product's art, so a prize card can show the item rather than its name.</summary>
     Task<byte[]?> GetStoreProductImageAsync(Guid productId, CancellationToken ct = default);
 
-    /// <summary>Where the creature sheets live (the Media/unknown tree PetKit loads from).</summary>
+    /// <summary>Where the creature sheets live (the Media/aetherling tree PetKit loads from).</summary>
     string PetAssetRoot { get; }
 
     /// <summary>Where the one-shot sound effects live (Media/sfx).</summary>

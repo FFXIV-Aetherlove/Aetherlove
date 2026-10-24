@@ -17,7 +17,7 @@ internal static class SettingsFr
         ["settings.menu_appearance"] = "Apparence du téléphone",
         ["settings.menu_chat_colors"] = "Apparence du chat",
         ["settings.section_theme"] = "Thème",
-        ["settings.back_arrow"] = "← Retour",
+        ["settings.back_arrow"] = "Retour",
         ["settings.chat_own_bg"] = "Fond de vos messages",
         ["settings.chat_own_fg"] = "Texte de vos messages",
         ["settings.chat_peer_bg"] = "Fond des messages du contact",
@@ -80,7 +80,7 @@ internal static class SettingsFr
         // Moderator messages
         ["settings.modmsg_title"] = "Messages du modérateur",
         ["settings.no_modmsg"] = "Aucun message enregistré.",
-        ["settings.back_to_settings_arrow"] = "← Retour aux paramètres",
+        ["settings.back_to_settings_arrow"] = "Retour aux paramètres",
 
         ["settings.back_to_settings"] = "Retour aux paramètres",
         ["settings.feedback_thanks"] = "Merci ! Votre commentaire a été envoyé à l'équipe d'AetherLove.",
@@ -299,5 +299,8 @@ internal static class SettingsFr
         ["account.verified"] = "Vérifié",
         ["account.key_changed"] = "Les clés ont changé. Comparez à nouveau le code.",
         ["account.compared"] = "J’ai comparé le code",
+        // added after update 2.7.2 (gifs)
+        ["settings.gifs_load"] = "Charger les GIF",
+        ["settings.gifs_help"] = "Les GIF viennent de KLIPY. Quand un GIF se charge, KLIPY peut voir votre adresse IP.",
     };
 }

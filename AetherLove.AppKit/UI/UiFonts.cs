@@ -135,6 +135,70 @@ public static class UiFonts
 
     private static readonly Dictionary<string, IFontHandle> Previews = new();
 
+    /// <summary>Every extra text size an app asked for, by owner, so the whole set of baked sizes is listed in
+    /// one place (<see cref="RegisteredSizes"/>) and built by the same <see cref="Rebuild"/> as the shared ones.</summary>
+    private static readonly SortedDictionary<float, SortedSet<string>> ExtraOwners = new();
+
+    private static readonly Dictionary<float, IFontHandle> Extra = new();
+
+    /// <summary>The extra design sizes and the apps that asked for each, for diagnostics.</summary>
+    public static IReadOnlyDictionary<float, SortedSet<string>> RegisteredSizes => ExtraOwners;
+
+    /// <summary>Asks for extra text sizes in design px, built with the shared set at the real on-screen pixel size
+    /// and rebuilt with it on every phone-size or family change. Call once when the app is built. A size that
+    /// matches a shared handle reuses it. When the shared set is already built, the new sizes build now.</summary>
+    public static void RegisterSizes(string owner, params float[] designPx)
+    {
+        foreach (var px in designPx)
+        {
+            if (SharedFor(px) is not null)
+            {
+                continue;
+            }
+            if (!ExtraOwners.TryGetValue(px, out var owners))
+            {
+                owners = new SortedSet<string>(StringComparer.Ordinal);
+                ExtraOwners[px] = owners;
+            }
+            owners.Add(owner);
+            if (Body is not null && !Extra.ContainsKey(px))
+            {
+                Extra[px] = Build(UiHost.PluginInterface.UiBuilder.FontAtlas, px);
+            }
+        }
+    }
+
+    /// <summary>The handle baked at <paramref name="designPx"/>: a shared one when the size matches, else a
+    /// registered extra. Until the extra has finished building, the nearest shared size stands in.</summary>
+    public static IFontHandle? Sized(float designPx)
+    {
+        if (SharedFor(designPx) is { } shared)
+        {
+            return shared;
+        }
+        if (Extra.TryGetValue(designPx, out var handle) && handle.Available)
+        {
+            return handle;
+        }
+        return designPx switch
+        {
+            < 18.5f => Body,
+            < 23f => H3,
+            < 30f => H2,
+            _ => H1,
+        };
+    }
+
+    private static IFontHandle? SharedFor(float designPx) => designPx switch
+    {
+        BodyPx => Body,
+        ReaderPx => Reader,
+        H3Px => H3,
+        H2Px => H2,
+        H1Px => H1,
+        _ => null,
+    };
+
     /// <summary>The atlas builds asynchronously; pushing an unfinished handle silently falls back to the
     /// default font.</summary>
     public static bool Ready =>
@@ -161,6 +225,10 @@ public static class UiFonts
         H1   = Build(atlas, H1Px);
         Clock = BuildClock(atlas, ClockPx);
         Icon = BuildIcon(atlas, IconPx);
+        foreach (var px in ExtraOwners.Keys)
+        {
+            Extra[px] = Build(atlas, px);
+        }
         Rebuilt?.Invoke();
     }
 
@@ -286,6 +354,11 @@ public static class UiFonts
         H3?.Dispose();
         Icon?.Dispose();
         Body = Reader = H1 = H2 = H3 = Clock = Icon = null;
+        foreach (var extra in Extra.Values)
+        {
+            extra.Dispose();
+        }
+        Extra.Clear();
         foreach (var preview in Previews.Values)
         {
             preview.Dispose();

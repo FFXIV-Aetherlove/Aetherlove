@@ -8,10 +8,10 @@ namespace AetherLove.Shared.Assets;
 public static class AssetPacks
 {
     public const string Emoji = "emoji";
-    public const string Aetherling = "unknown";
-    public const string AetherlingAccessories = "unknown-acc";
-    public const string AetherlingGames = "unknown-games";
-    public const string Racer = "unknown-racer";
+    public const string Aetherling = "aetherling";
+    public const string AetherlingAccessories = "aetherling-acc";
+    public const string AetherlingGames = "aetherling-games";
+    public const string Racer = "aetherling-racer";
     public const string Sounds = "sfx";
     public const string Notifications = "notifications";
     public const string Other = "other";
@@ -21,6 +21,9 @@ public static class AssetPacks
     public const string Music = "bgm";
     public const string EchoHost = "echo-host";
     public const string RacingCards = "racing-cards";
+    public const string VenueGames = "venuegames";
+    public const string VenueGamesControls = "venuegames-controls";
+    public const string VenueGamesCards = "venuegames-cards";
 
     /// <summary>The localization key of a pack's display name; hyphens become underscores.</summary>
     public static string DisplayKey(string name) => "os.assets_pack_" + name.Replace('-', '_');

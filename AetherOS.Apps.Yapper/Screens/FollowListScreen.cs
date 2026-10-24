@@ -80,19 +80,8 @@ internal sealed class FollowListScreen(
 
     public void Draw(OsAppContext ctx)
     {
-        var pad = Px(14f);
-        ImGui.SetCursorPos(new Vector2(pad, Px(10f)));
-        if (ImGui.InvisibleButton("##yapFollowListBack", new Vector2(Px(28f), Px(24f))))
-        {
-            back();
-        }
-        HandOnHover();
-        IconDraw.AddCentered(ImGui.GetWindowDrawList(), FontAwesomeIcon.ArrowLeft, Px(15f),
-            ImGui.GetItemRectMin() + ImGui.GetItemRectSize() * 0.5f,
-            ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.8f)));
-        ImGui.SameLine();
-        ImGui.SetCursorPosY(Px(12f));
-        ImGui.TextUnformatted(Loc.T(_followers ? "os.yapper_followers" : "os.yapper_following"));
+        var pad = Px(16f);
+        YapperChrome.ScreenHeader("yapFollowList", Loc.T(_followers ? "os.yapper_followers" : "os.yapper_following"), back, null);
 
         PushScrollbarStyle();
         using (var child = ImRaii.Child("##yapFollowList", new Vector2(0f, 0f), false))
@@ -148,9 +137,9 @@ internal sealed class FollowListScreen(
             }
             HandOnHover();
             dl.AddRectFilled(pillTl, pillTl + new Vector2(pillW, Px(26f)),
-                ImGui.GetColorU32(row.FollowedByMe ? new Vector4(1f, 1f, 1f, 0.10f) : ctx.Theme.Accent), Px(13f));
+                YapperTheme.U32(row.FollowedByMe ? YapperTheme.Wash : YapperTheme.Accent), Px(13f));
             dl.AddText(pillTl + new Vector2(Px(12f), (Px(26f) - ImGui.GetTextLineHeight()) * 0.5f),
-                0xFFFFFFFFu, pillLabel);
+                YapperTheme.U32(row.FollowedByMe ? YapperTheme.Ink : YapperTheme.OnAccent), pillLabel);
         }
 
         ImGui.SetCursorScreenPos(tl);
@@ -169,7 +158,7 @@ internal sealed class FollowListScreen(
         }
         else
         {
-            dl.AddCircleFilled(center, Px(18f), ImGui.GetColorU32(ctx.Theme.Accent with { W = 0.35f }));
+            dl.AddCircleFilled(center, Px(18f), ImGui.GetColorU32(YapperTheme.Accent with { W = 0.35f }));
         }
         AvatarRings.Draw(dl, center, Px(18f), row.FrameRef);
         dl.AddText(tl + new Vector2(pad + Px(46f), Px(9f)), 0xFFFFFFFFu, row.DisplayName);

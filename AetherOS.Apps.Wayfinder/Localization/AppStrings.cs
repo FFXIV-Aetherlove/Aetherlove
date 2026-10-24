@@ -127,6 +127,10 @@ public static class AppStrings
         ["os.wf_party_again"] = "Another?",
         ["os.wf_party_done"] = "Done",
         ["os.wf_party_wait_rest"] = "Cheer on the rest",
+
+        // added after update 2.7.2
+        ["os.wf_party_you_found"] = "You found it. Now wait for the others.",
+        ["os.wf_v_nohint"] = "Not here. You have no hints left. A selfie on the right spot still counts.",
     };
 
     private static readonly IReadOnlyDictionary<string, string> De = new Dictionary<string, string>
@@ -251,6 +255,10 @@ public static class AppStrings
         ["os.wf_party_again"] = "Noch eine?",
         ["os.wf_party_done"] = "Fertig",
         ["os.wf_party_wait_rest"] = "Feuere die anderen an",
+
+        // added after update 2.7.2
+        ["os.wf_party_you_found"] = "Du hast den Ort gefunden. Warte jetzt auf die anderen.",
+        ["os.wf_v_nohint"] = "Nicht hier. Du hast keine Hinweise mehr. Ein Selfie an der richtigen Stelle zählt trotzdem.",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Es = new Dictionary<string, string>
@@ -375,6 +383,10 @@ public static class AppStrings
         ["os.wf_party_again"] = "¿Otra?",
         ["os.wf_party_done"] = "Listo",
         ["os.wf_party_wait_rest"] = "Anima al resto",
+
+        // added after update 2.7.2
+        ["os.wf_party_you_found"] = "Encontraste el lugar. Ahora espera a los demás.",
+        ["os.wf_v_nohint"] = "Aquí no. Ya no te quedan pistas. Un selfi en el lugar correcto sigue contando.",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Fr = new Dictionary<string, string>
@@ -499,6 +511,10 @@ public static class AppStrings
         ["os.wf_party_again"] = "Une autre ?",
         ["os.wf_party_done"] = "Terminé",
         ["os.wf_party_wait_rest"] = "Encouragez les autres",
+
+        // added after update 2.7.2
+        ["os.wf_party_you_found"] = "Vous avez trouvé le lieu. Attendez maintenant les autres.",
+        ["os.wf_v_nohint"] = "Pas ici. Vous n'avez plus d'indices. Un selfie au bon endroit compte toujours.",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Pt = new Dictionary<string, string>
@@ -623,6 +639,10 @@ public static class AppStrings
         ["os.wf_party_again"] = "Mais uma?",
         ["os.wf_party_done"] = "Pronto",
         ["os.wf_party_wait_rest"] = "Torça pelos outros",
+
+        // added after update 2.7.2
+        ["os.wf_party_you_found"] = "Você encontrou o lugar. Agora espere pelos outros.",
+        ["os.wf_v_nohint"] = "Não é aqui. Você não tem mais dicas. Uma selfie no lugar certo ainda conta.",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Ru = new Dictionary<string, string>
@@ -747,6 +767,10 @@ public static class AppStrings
         ["os.wf_party_again"] = "Ещё разок?",
         ["os.wf_party_done"] = "Готово",
         ["os.wf_party_wait_rest"] = "Поболей за остальных",
+
+        // added after update 2.7.2
+        ["os.wf_party_you_found"] = "Место найдено. Теперь подожди остальных.",
+        ["os.wf_v_nohint"] = "Не здесь. Подсказок больше нет. Селфи в нужном месте всё равно засчитается.",
     };
 
     public static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Packs =

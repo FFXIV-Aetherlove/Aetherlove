@@ -59,6 +59,7 @@ public partial class OnboardingScreen
         _favoriteMovie     = b.FavoriteMovie ?? string.Empty;
         _favoriteAnime     = b.FavoriteAnime ?? string.Empty;
         _favoriteFFCharacter = b.FavoriteFFCharacter ?? string.Empty;
+        _favoriteBook = b.FavoriteBook ?? string.Empty;
 
         MaskToHours(b.WeekdayHoursMask, _weekdayHours);
         MaskToHours(b.WeekendHoursMask, _weekendHours);

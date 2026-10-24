@@ -27,6 +27,10 @@ public sealed class MessengerStore
     // refetch returns null and reaches the same expired placeholder.
     private readonly HashSet<Guid> _removedImages = new();
 
+    // Newest GIF per chat, by its message timestamp. A GIF carries no ciphertext, so the chat-list denormals
+    // alone cannot tell it from a message this device cannot open.
+    private readonly Dictionary<Guid, DateTimeOffset> _lastGifAt = new();
+
     /// <summary>Raised when a live push removes an image, so the app can purge its cached copy.</summary>
     public event Action<Guid>? ImageRemoved;
 
@@ -78,6 +82,26 @@ public sealed class MessengerStore
     private string OwnerPath => Path.Combine(_dir, "owner.mp");
     private string SnapshotPath => Path.Combine(_dir, "sync.mp");
     private string ConversationPath(Guid chatId) => Path.Combine(_dir, $"conv_{chatId:N}.mp");
+    private string LastGifPath => Path.Combine(_dir, "lastgif.mp");
+
+    /// <summary>Whether the chat's newest message, sent at <paramref name="lastMessageAt"/>, is a GIF that has
+    /// not been deleted. Answers from the cached conversation when it holds that message, else from the GIFs
+    /// this store has seen arrive.</summary>
+    public bool LastMessageWasGif(Guid chatId, DateTimeOffset? lastMessageAt)
+    {
+        if (lastMessageAt is not { } at)
+        {
+            return false;
+        }
+        lock (_lock)
+        {
+            if (_conversations.TryGetValue(chatId, out var list) && list.Count > 0 && list[^1].CreatedAtUtc == at)
+            {
+                return list[^1].Gif is not null && list[^1].DeletedAtUtc is null;
+            }
+            return _lastGifAt.TryGetValue(chatId, out var gifAt) && gifAt == at;
+        }
+    }
 
     /// <summary>Stamps the owning account; a different account wipes the previous one's cache.</summary>
     public void EnsureOwner(Guid accountId)
@@ -96,6 +120,7 @@ public sealed class MessengerStore
             _sync = null;
             _conversations.Clear();
             _groupKeys.Clear();
+            _lastGifAt.Clear();
             Version++;
             try
             {
@@ -121,6 +146,7 @@ public sealed class MessengerStore
             _conversations.Clear();
             _groupKeys.Clear();
             _keyHistory.Clear();
+            _lastGifAt.Clear();
             Version++;
         }
     }
@@ -385,6 +411,12 @@ public sealed class MessengerStore
                 list.Add(message);
                 list.Sort((a, b) => a.CreatedAtUtc.CompareTo(b.CreatedAtUtc));
                 SaveConversationLocked(message.ChatId);
+            }
+            if (message.Gif is not null
+                && (!_lastGifAt.TryGetValue(message.ChatId, out var knownGifAt) || knownGifAt < message.CreatedAtUtc))
+            {
+                _lastGifAt[message.ChatId] = message.CreatedAtUtc;
+                SaveLastGifLocked();
             }
             if (_sync is not null)
             {
@@ -685,6 +717,33 @@ public sealed class MessengerStore
                 _conversations[chatId] =
                     MessagePackSerializer.Deserialize<List<MessengerMessageDto>>(File.ReadAllBytes(file));
             }
+        }
+        try
+        {
+            if (File.Exists(LastGifPath))
+            {
+                foreach (var (chatId, at) in
+                         MessagePackSerializer.Deserialize<Dictionary<Guid, DateTimeOffset>>(File.ReadAllBytes(LastGifPath)))
+                {
+                    _lastGifAt[chatId] = at;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            UiHost.Log.Warning(ex, "[MessengerStore] loading the GIF previews failed.");
+        }
+    }
+
+    private void SaveLastGifLocked()
+    {
+        try
+        {
+            File.WriteAllBytes(LastGifPath, MessagePackSerializer.Serialize(_lastGifAt));
+        }
+        catch (Exception ex)
+        {
+            UiHost.Log.Warning(ex, "[MessengerStore] saving the GIF previews failed.");
         }
     }
 

@@ -29,9 +29,10 @@ public sealed class AppCapabilities : IAppCapabilities
     public AppCapabilities(SelfieCaptureOverlay selfie, ImageRequirementsModal imageReqModal, ShareService share,
         AppStorageService storage, AudioService audio, Services.Together.TogetherStateService togetherState,
         Services.Translation.TranslationService translation, Config.Configuration config,
-        ServerBarService serverBar, Services.Assets.AssetSyncService assets)
+        ServerBarService serverBar, Services.Assets.AssetSyncService assets, GifService gifs)
     {
         _serverBar = serverBar;
+        Gifs = gifs;
         Assets = new AssetStateBridge(assets);
         Audio = audio;
         Camera = new CameraService(selfie);
@@ -58,6 +59,7 @@ public sealed class AppCapabilities : IAppCapabilities
     public ITravelBridge Travel { get; }
     public IPartyState Party { get; }
     public ITranslationBridge Translation { get; }
+    public IGifService Gifs { get; }
 
     public IAssetState Assets { get; }
 

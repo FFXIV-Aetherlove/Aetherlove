@@ -70,13 +70,13 @@ internal static class ProfileEn
         ["profile.stat_loves_you"] = "love you",
         ["profile.stat_matches"] = "Matches",
         ["profile.stat_match_rate"] = "Match rate",
-        ["profile.back_to_my"] = "← Back",
+        ["profile.back_to_my"] = "Back",
 
         // MyProfileScreen - edit tab load / save
         ["profile.load_profile_failed"] = "Couldn't load your profile: {0}",
         ["profile.retry"] = "Retry",
         ["profile.saving"] = "Saving…",
-        ["profile.saved"] = "Saved  ✓",
+        ["profile.saved"] = "Saved",
         ["profile.save_changes"] = "Save Changes",
 
         // MyProfileScreen - edit form section headings
@@ -133,7 +133,7 @@ internal static class ProfileEn
         // MyProfileScreen.Images - avatar section
         ["profile.new_photo_ready"] = "New photo ready, not yet saved.",
         ["profile.change_photo"] = "Change Photo",
-        ["profile.profile_picture_set"] = "Profile picture: Set  ✓",
+        ["profile.profile_picture_set"] = "Profile picture: Set",
         ["profile.no_profile_picture"] = "No profile picture set.",
         ["profile.upload_avatar"] = "Upload Avatar…",
 
@@ -149,7 +149,7 @@ internal static class ProfileEn
         ["profile.sfw_mismatch_warning"] = "Our system checks every picture. If you mark an NSFW picture as SFW, we hold it for moderation. We can also suspend your account.",
         ["profile.photo_ready"] = "Photo ready, not yet saved.",
         ["profile.replace"] = "Replace",
-        ["profile.photo_set"] = "Photo set  ✓",
+        ["profile.photo_set"] = "Photo set",
         ["profile.currently_nsfw"] = "Currently: NSFW",
         ["profile.currently_sfw"] = "Currently: SFW",
         ["profile.remove"] = "Remove",
@@ -247,5 +247,8 @@ internal static class ProfileEn
         ["profile.move_right"] = "Move right",
         ["profile.move_blocked_nsfw"] = "The main photo must be SFW. You cannot move an NSFW photo there.",
         ["profile.move_blocked_unsaved"] = "Save your changes first. Then you can move photos.",
+
+        // added after update 2.8.0.0
+        ["profile.favourite_book"] = "Favourite book",
     };
 }

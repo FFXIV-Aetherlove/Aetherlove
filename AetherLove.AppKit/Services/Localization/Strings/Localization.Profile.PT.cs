@@ -70,13 +70,13 @@ internal static class ProfilePt
         ["profile.stat_loves_you"] = "te amam",
         ["profile.stat_matches"] = "Matches",
         ["profile.stat_match_rate"] = "Taxa de match",
-        ["profile.back_to_my"] = "← Voltar",
+        ["profile.back_to_my"] = "Voltar",
 
         // MyProfileScreen - edit tab load / save
         ["profile.load_profile_failed"] = "Não foi possível carregar seu perfil: {0}",
         ["profile.retry"] = "Tentar de novo",
         ["profile.saving"] = "Guardando…",
-        ["profile.saved"] = "Guardado  ✓",
+        ["profile.saved"] = "Guardado",
         ["profile.save_changes"] = "guardar Alterações",
 
         // MyProfileScreen - edit form section headings
@@ -133,7 +133,7 @@ internal static class ProfilePt
         // MyProfileScreen.Images - avatar section
         ["profile.new_photo_ready"] = "Nova foto pronta, ainda não salva.",
         ["profile.change_photo"] = "Trocar Foto",
-        ["profile.profile_picture_set"] = "Foto de perfil: Definida  ✓",
+        ["profile.profile_picture_set"] = "Foto de perfil: Definida",
         ["profile.no_profile_picture"] = "Nenhuma foto de perfil definida.",
         ["profile.upload_avatar"] = "Enviar Avatar…",
 
@@ -149,7 +149,7 @@ internal static class ProfilePt
         ["profile.sfw_mismatch_warning"] = "Nosso sistema verifica cada foto. Se você marcar uma foto NSFW como SFW, ela fica retida para moderação. Também podemos suspender sua conta.",
         ["profile.photo_ready"] = "Foto pronta, ainda não salva.",
         ["profile.replace"] = "Substituir",
-        ["profile.photo_set"] = "Foto definida  ✓",
+        ["profile.photo_set"] = "Foto definida",
         ["profile.currently_nsfw"] = "Atualmente: NSFW",
         ["profile.currently_sfw"] = "Atualmente: SFW",
         ["profile.remove"] = "Remover",
@@ -247,5 +247,8 @@ internal static class ProfilePt
         ["profile.move_right"] = "Mover para a direita",
         ["profile.move_blocked_nsfw"] = "A foto principal precisa ser SFW. Você não pode mover uma foto NSFW para lá.",
         ["profile.move_blocked_unsaved"] = "Salve suas alterações primeiro. Depois você pode mover as fotos.",
+
+        // added after update 2.8.0.0
+        ["profile.favourite_book"] = "Livro favorito",
     };
 }

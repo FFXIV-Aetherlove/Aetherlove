@@ -362,7 +362,7 @@ internal sealed partial class RaceScreen(IRacerHost host, Action back, Action op
         SeedMeteorSites(dto.Seed, _race.Track, course);
         _relief.Build(_race.Track, course.Key, _roadClear);
         _classicScenery.Build(_race.Track, course.Key, _roadClear);
-        _spectators.Build(_race.Track, course.Terrain, _roadClear);
+        _spectators.Build(_race.Track, course.Terrain, _roadClear, RunnerScale(_race.Course.Scenery));
         _dress.ClearScenery(_race.Track, _relief.Profile, _roadClear);
         _prevS = new float[field.Length];
         _prevLat = new float[field.Length];
@@ -1018,6 +1018,11 @@ internal sealed partial class RaceScreen(IRacerHost host, Action back, Action op
 
     /// <summary>A stumble made visible, driven off the engine's own recovery clock. Not
     /// <c>PetRuntime.Boop</c>, which lifts mood and blooms a flourish: this is a setback.</summary>
+    /// <summary>A racer's draw size in camera zoom units: bigger on scenic and classic-scenery courses, whose
+    /// camera sits further back. The roadside spectators use the same size.</summary>
+    private float RunnerScale(AetherRaceLive.SceneryKind scenery) =>
+        scenery != AetherRaceLive.SceneryKind.None ? 2.3f : _classicScenery.Active ? 1.65f : 1.35f;
+
     private static void DrawStumble(ImDrawListPtr dl, Vector2 screen, float petSize,
         ref Vector2 feet, ref PetPose pose, float stumbleT)
     {
@@ -1103,7 +1108,7 @@ internal sealed partial class RaceScreen(IRacerHost host, Action back, Action op
         var camS = UpdateCamera(race, dto, size, dt, trackUp);
         var pivot = origin + new Vector2(size.X * 0.5f, size.Y * (trackUp ? TrackUpPivotY : FlatPivotY));
         var cam = Rendering.StageCam.From(_camPos, _camHeading, _camZoom, pivot);
-        var petSize = _camZoom * (race.Course.Scenery != AetherRaceLive.SceneryKind.None ? 2.3f : _classicScenery.Active ? 1.65f : 1.35f);
+        var petSize = _camZoom * RunnerScale(race.Course.Scenery);
         _cam = cam;
         _camS = camS;
         _siteRace = race;
@@ -1143,7 +1148,7 @@ internal sealed partial class RaceScreen(IRacerHost host, Action back, Action op
             DrawTape(dl, race.Track, race.Track.Length, in cam);
         }
 
-        _spectators.Draw(dl, in cam, origin, size, race.Time, ctx.ReduceMotion);
+        _spectators.Draw(dl, in cam, origin, size, petSize, race.Time, ctx.ReduceMotion);
         _weather.DrawCast(dl, origin, origin + size, 0f);
         _weather.DrawBack(dl);
         DrawRainRipples(dl, in cam);

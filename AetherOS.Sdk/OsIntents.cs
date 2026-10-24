@@ -33,8 +33,15 @@ public static class OsIntents
     /// <summary>Open the Settings app straight to the languages page's translation section (the usual
     /// optional "returnApp" rides along so the back pill returns to the text that was being translated).</summary>
     public const string OpenTranslationSettings = "open.translation";
+
+    /// <summary>Open the Settings app on the general page, where the GIF switch lives (optional "returnApp").</summary>
+    public const string OpenGifSettings = "open.gifs";
     public const string OpenEntry = "open.entry";
     public const string OpenPreview = "open.preview";
+
+    /// <summary>Open News on the announcement that carries a community poll, named by the POLL id (optional
+    /// "returnApp"). Yapper's poll cards know the poll, not its announcement.</summary>
+    public const string OpenPoll = "open.poll";
 
     /// <summary>Open the Clock app straight to its Timers tab (a ringing-alarm chat link uses this).</summary>
     public const string OpenClockTimers = "open.clock_timers";

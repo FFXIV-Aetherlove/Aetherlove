@@ -82,6 +82,7 @@ public class MainPluginWindow : Window, IDisposable
         Os.OsTour osTour,
         Os.NewAppOffer newAppOffer,
         Os.TranslationOffer translationOffer,
+        Os.GifOffer gifOffer,
         Os.TogetherOnboarding partyIntro,
         Services.Sparks.SparkActivityReporter sparkActivity,
         SkinPreviewWindow skinPreview,
@@ -126,6 +127,7 @@ public class MainPluginWindow : Window, IDisposable
         _osTour = osTour;
         _newAppOffer = newAppOffer;
         _translationOffer = translationOffer;
+        _gifOffer = gifOffer;
         _partyIntro = partyIntro;
         _sparkActivity = sparkActivity;
         _skinPreview = skinPreview;
@@ -142,6 +144,7 @@ public class MainPluginWindow : Window, IDisposable
     private readonly Os.OsTour _osTour;
     private readonly Os.NewAppOffer _newAppOffer;
     private readonly Os.TranslationOffer _translationOffer;
+    private readonly Os.GifOffer _gifOffer;
     private readonly Os.TogetherOnboarding _partyIntro;
     private readonly AssetUpdateScreen _assetUpdateScreen;
     private readonly Services.Assets.AssetSyncService _assets;
@@ -934,8 +937,11 @@ public class MainPluginWindow : Window, IDisposable
         // stacked on one boot would be noise, and the app offer is the older, rarer one.
         var translationOffering = !offering && _translationOffer.Active && _router.Current is Screen.Home
             && !_osTour.Active && !Os.OsBootIntro.Active && !Os.OsTransitions.Active;
+        var gifOffering = !offering && !translationOffering && _gifOffer.Active && _capabilities.Gifs.Available
+            && _router.Current is Screen.Home && !_osTour.Active && !Os.OsBootIntro.Active
+            && !Os.OsTransitions.Active;
         if (!Os.OsTransitions.Active && !_osShade.Visible && !Os.OsBootIntro.Active && !_osShareSheet.Visible
-            && !_osTour.Active && !offering && !translationOffering && !_partyIntro.Active)
+            && !_osTour.Active && !offering && !translationOffering && !gifOffering && !_partyIntro.Active)
         {
             return;
         }
@@ -972,6 +978,10 @@ public class MainPluginWindow : Window, IDisposable
             else if (translationOffering)
             {
                 _translationOffer.Draw(contentTL, contentBR);
+            }
+            else if (gifOffering)
+            {
+                _gifOffer.Draw(contentTL, contentBR);
             }
             else if (_partyIntro.Active)
             {

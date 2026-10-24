@@ -214,5 +214,14 @@ internal static class HubErrorsRu
         // added after update 2.7.0 (move photos)
         ["huberror.main_photo_must_be_sfw"] = "Главное фото должно быть SFW.",
         ["huberror.photo_still_checking"] = "Мы ещё проверяем это фото. Попробуйте через минуту.",
+        // added after update 2.7.2 (gifs)
+        ["huberror.gif_invalid"] = "Этот GIF нельзя отправить. Выберите другой.",
+        // added after update 2.7.2 (polls)
+        ["huberror.poll_not_found"] = "Этот опрос больше недоступен.",
+        ["huberror.poll_closed"] = "Этот опрос завершён.",
+        ["huberror.poll_locked"] = "Команда заблокировала этот опрос.",
+        ["huberror.poll_invalid_picks"] = "Выбери подходящий ответ.",
+        ["huberror.poll_comments_off"] = "В этом опросе нельзя оставлять комментарии.",
+        ["huberror.poll_invalid"] = "Проверь опрос. Нужно от 2 до 4 разных ответов.",
     };
 }

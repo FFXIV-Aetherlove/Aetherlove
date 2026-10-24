@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Numerics;
 using AetherOS.PetKit.Engine;
 using Dalamud.Bindings.ImGui;
@@ -610,6 +611,8 @@ public static class PartsDraw
     {
         drawList.AddCircleFilled(a, ra, colour, 20);
         drawList.AddCircleFilled(b, rb, colour, 20);
+        PetFrameRecorder.AddDisc(a, ra, colour);
+        PetFrameRecorder.AddDisc(b, rb, colour);
         var d = b - a;
         var len = d.Length();
         if (len < 0.5f)
@@ -623,6 +626,11 @@ public static class PartsDraw
         drawList.PathLineTo(b - (n * rb));
         drawList.PathLineTo(a - (n * ra));
         drawList.PathFillConvex(colour);
+        if (PetFrameRecorder.Recording)
+        {
+            PetFrameRecorder.Add(
+                [a + (n * ra), b + (n * rb), b - (n * rb), a - (n * ra)], closed: true, thickness: 0f, colour);
+        }
     }
 
     /// <summary>How far below the <c>head</c> pin a worn strand pair is sown, 256-space. The root has to
@@ -731,6 +739,7 @@ public static class PartsDraw
             for (var i = 0; i < strands.Strands; i++)
             {
                 drawList.AddCircleFilled(Knot(i, strands.Knots - 1), bulb + pad, colour, 20);
+                PetFrameRecorder.AddDisc(Knot(i, strands.Knots - 1), bulb + pad, colour);
             }
         }
 
@@ -1015,15 +1024,21 @@ public static class PartsDraw
         var count = TipShapes(tip, tangent, across, r, pad, centre, radius);
 
         var previous = Vector2.Zero;
+        var hull = PetFrameRecorder.Recording ? new List<Vector2>(TipSamples) : null;
         for (var s = 0; s <= TipSamples; s++)
         {
             var p = at + TipEdge(centre, radius, count, MathF.Tau * s / TipSamples, 0f);
             if (s > 0)
             {
                 drawList.AddTriangleFilled(at, previous, p, colour);
+                hull?.Add(p);
             }
 
             previous = p;
+        }
+        if (hull is not null)
+        {
+            PetFrameRecorder.Add(hull, closed: true, thickness: 0f, colour);
         }
     }
 
@@ -1110,6 +1125,7 @@ public static class PartsDraw
         float PadAt(int i) => fade > 0 ? pad * MathF.Min(1f, i / (float)fade) : pad;
 
         drawList.AddCircleFilled(pts[0] + shift, radii[0] + PadAt(0), colour, 16);
+        PetFrameRecorder.AddDisc(pts[0] + shift, radii[0] + PadAt(0), colour);
 
         for (var i = 0; i < knots - 1; i++)
         {
@@ -1125,6 +1141,17 @@ public static class PartsDraw
             drawList.PathLineTo(pts[i + 1] + shift - (normal[i + 1] * rb));
             drawList.PathLineTo(pts[i] + shift - (normal[i] * ra));
             drawList.PathFillConvex(colour);
+            if (PetFrameRecorder.Recording)
+            {
+                PetFrameRecorder.Add(
+                    [
+                        pts[i] + shift + (normal[i] * ra),
+                        pts[i + 1] + shift + (normal[i + 1] * rb),
+                        pts[i + 1] + shift - (normal[i + 1] * rb),
+                        pts[i] + shift - (normal[i] * ra),
+                    ],
+                    closed: true, thickness: 0f, colour);
+            }
         }
     }
 

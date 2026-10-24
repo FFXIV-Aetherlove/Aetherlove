@@ -19,11 +19,11 @@ internal static class OnboardingFr
         ["onboarding.header_all_set"] = "Tout est prêt !",
         ["onboarding.header_default"] = "AetherLove",
 
-        ["onboarding.back"] = "← Retour",
+        ["onboarding.back"] = "Retour",
         ["onboarding.saving"] = "Enregistrement…",
-        ["onboarding.start_swiping"] = "Commencer à swiper →",
-        ["onboarding.finish"] = "Terminer →",
-        ["onboarding.retry"] = "Réessayer →",
+        ["onboarding.start_swiping"] = "Commencer à swiper",
+        ["onboarding.finish"] = "Terminer",
+        ["onboarding.retry"] = "Réessayer",
         ["onboarding.next"] = "Suivant",
         ["onboarding.could_not_assemble"] = "Impossible d'assembler {0} : {1}",
         ["onboarding.select_photo"] = "Sélectionner une photo",
@@ -37,7 +37,7 @@ internal static class OnboardingFr
         ["onboarding.how1_title"] = "Créez votre profil",
         ["onboarding.how1_body"] = "Parlez-nous de votre personnage : votre race, votre serveur, vos langues et ce que vous recherchez. Envoyez un portrait. C'est votre carte de visite.",
         ["onboarding.how2_title"] = "Parcourez le deck",
-        ["onboarding.how2_body"] = "Chaque fois que vous ouvrez le deck, vous voyez une pile de fiches de profil. Swipez vers la droite (ou touchez ♥) pour exprimer votre intérêt. Swipez vers la gauche (ou touchez X) pour passer.",
+        ["onboarding.how2_body"] = "Chaque fois que vous ouvrez le deck, vous voyez une pile de fiches de profil. Swipez vers la droite (ou touchez le cœur) pour exprimer votre intérêt. Swipez vers la gauche (ou touchez X) pour passer.",
         ["onboarding.how3_title"] = "Définissez vos préférences",
         ["onboarding.how3_body"] = "Choisissez la race, la région, les langues et les centres d'intérêt que vous aimeriez trouver chez une correspondance. Plus vous êtes précis, meilleures seront les correspondances proposées.",
         ["onboarding.how4_title"] = "Match !",
@@ -307,10 +307,10 @@ internal static class OnboardingFr
         ["onboarding.finished_verification_body"] = "Votre profil sera examiné par notre équipe de modération sous 24 heures. Pendant ce temps, votre profil est pleinement actif : vous pouvez parcourir, correspondre et discuter dès maintenant.",
         ["onboarding.finished_verification_note"] = "Nous ne vous contacterons qu'en cas de problème avec votre profil ou vos images.",
         ["onboarding.finished_swiping_heading"] = "Commencez à swiper",
-        ["onboarding.finished_swiping_body"] = "Rendez-vous sur le deck pour parcourir les profils. Touchez ♥ sur une personne qui vous intéresse. Quand elle touche ♥ en retour, c'est un match ! Un chat privé s'ouvre automatiquement.",
+        ["onboarding.finished_swiping_body"] = "Rendez-vous sur le deck pour parcourir les profils. Touchez le cœur sur une personne qui vous intéresse. Quand elle touche le cœur en retour, c'est un match ! Un chat privé s'ouvre automatiquement.",
         ["onboarding.finished_rejected_heading"] = "Si une image est rejetée",
         ["onboarding.finished_rejected_body"] = "Si l'une de vos images enfreint nos consignes lors de l'examen, vous recevrez une notification. L'image sera supprimée et il vous sera demandé de la remplacer. Votre profil reste actif entre-temps.",
-        ["onboarding.finished_good_luck"] = "Bonne chance, AetherLove croit en vous ! ♥",
+        ["onboarding.finished_good_luck"] = "Bonne chance, AetherLove croit en vous!",
 
         // Step 10 - Preferences
         ["onboarding.prefs_intro"] = "Personnalisez AetherLove : choisissez un thème de couleur et une taille de téléphone. Vous pouvez modifier les deux à tout moment dans les paramètres.",
@@ -359,5 +359,8 @@ internal static class OnboardingFr
         ["onboarding.hero_done_sub"] = "Ton profil est prêt. C'est parti pour swiper.",
         ["onboarding.opt_section_favourites"] = "Favoris FFXIV",
         ["onboarding.opt_section_availability"] = "Quand tu es dispo",
+
+        // added after update 2.8.0.0
+        ["onboarding.opt_fav_book"] = "Livre favori",
     };
 }

@@ -40,6 +40,9 @@ public enum YapEmbedKind : short
     None = 0,
     Venue = 1,
     LevemeteAd = 2,
+
+    /// <summary>A poll on the shared engine: the player's own poll, or a shared community poll.</summary>
+    Poll = 3,
 }
 
 /// <summary>The profile page tabs. Append-only.</summary>
@@ -60,4 +63,24 @@ public enum YapperNotificationKind : short
     Mention = 4,
     Follow = 5,
     NewPost = 6,
+    Reaction = 7,
+}
+
+/// <summary>The fixed set of public reactions a viewer can put on a yap, beside Like. One per viewer per
+/// yap. Append-only; <see cref="None"/> clears the viewer's reaction.</summary>
+public enum YapReactionKind : short
+{
+    None = 0,
+    Laugh = 1,
+    Wow = 2,
+    Sad = 3,
+    Fire = 4,
+    Hug = 5,
+}
+
+/// <summary>How a yap search orders its matches. Append-only.</summary>
+public enum YapSearchSort : short
+{
+    Latest = 0,
+    Top = 1,
 }

@@ -54,6 +54,16 @@ Three assets were generated the frontier OpenAI Image generation models:
 - Aetherlove miniture logo
 - "Allagan" phone bezel design. 
 
+These assets were generated with OpenAI image generation through the Codex built-in image tool on
+2026-09-29. One variant was chosen per item, then resized and cleaned for the phone:
+- Tour and onboarding pictures (21): the Timers tour (welcome, resets, activities, fleet, reminders),
+  the Echo setup and room pictures (welcome, together, done, room create, room closed), the Calculator
+  tour (mode, simple), the GIF and translation onboarding pictures, the party intro (together, dock,
+  pets), the Yapper colour tour picture, the AetherLove image rules picture, the asset download
+  picture and the Aetherling crystal.
+- Home screen app tiles for Timers and Venue Games.
+- The Hill Roll shield bubble in the Aetherling games.
+
 ### Our stance
 
 AI was a tool, not an author. The judgment, accountability, and creative

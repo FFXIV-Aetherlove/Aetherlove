@@ -92,9 +92,10 @@ internal sealed partial class DmChatScreen
 
     public DmChatScreen(IYapperHost host, DmStore dms, YapperMediaCache mediaCache,
         AetherLove.UI.TranslateUi translate, Func<Guid?> myProfileId, Action back, Action<Guid> openProfile,
-        IAppCapabilities caps)
+        IAppCapabilities caps, GifPicker gifs)
     {
         _caps = caps;
+        _gifs = gifs;
         _host = host;
         _dms = dms;
         _mediaCache = mediaCache;
@@ -254,45 +255,49 @@ internal sealed partial class DmChatScreen
         DrawImageViewer();
     }
 
+    /// <summary>Back, then the peer's avatar, name and handle; the peer block opens their profile.</summary>
     private void DrawHeader(OsAppContext ctx, YapAuthorDto? peer, float pad, float winW)
     {
-        ImGui.Spacing();
-        ImGui.SetCursorPosX(pad);
-        if (DrawFloatingBackPill(ImGui.GetCursorScreenPos(), Loc.T("settings.back_arrow"), FontAwesomeIcon.Envelope))
+        var tl = ImGui.GetCursorScreenPos();
+        var h = Px(YapperChrome.HeaderH);
+        var slot = Px(40f);
+        ImGui.SetCursorScreenPos(tl + new Vector2(Px(8f), (h - slot) * 0.5f));
+        if (YapperChrome.IconButton("##yapDmBack", FontAwesomeIcon.ChevronLeft, slot, Px(17f)))
         {
             SaveReactionUsageIfDirty();
             _back();
         }
-        if (peer is null)
+        if (peer is not null)
         {
-            ImGui.Dummy(new Vector2(0f, Px(8f)));
-            return;
+            var dl = ImGui.GetWindowDrawList();
+            var blockTl = tl + new Vector2(Px(8f) + slot + Px(2f), Px(6f));
+            var blockSize = new Vector2(winW - (blockTl.X - tl.X) - pad, h - Px(12f));
+            ImGui.SetCursorScreenPos(blockTl);
+            if (ImGui.InvisibleButton("##yapDmPeer", blockSize))
+            {
+                _openProfile(peer.ProfileId);
+            }
+            HandOnHover();
+            var r = Px(18f);
+            var center = blockTl + new Vector2(r, blockSize.Y * 0.5f);
+            YapperChrome.Avatar(dl, _mediaCache, peer.ProfileId, peer.Avatar, peer.DisplayName, peer.FrameRef, center, r);
+            var textX = center.X + r + Px(10f);
+            var textW = blockTl.X + blockSize.X - textX;
+            float nameH;
+            using (YapperFonts.Get(YapperText.Body)?.Push())
+            {
+                nameH = ImGui.GetTextLineHeight();
+                dl.AddText(new Vector2(textX, center.Y - nameH + Px(1f)), YapperTheme.U32(YapperTheme.AuthorInk),
+                    TruncateToWidth(peer.DisplayName, textW));
+            }
+            using (YapperFonts.Get(YapperText.Meta)?.Push())
+            {
+                dl.AddText(new Vector2(textX, center.Y + Px(2f)), YapperTheme.U32(YapperTheme.MutedInk),
+                    TruncateToWidth($"@{peer.Handle}", textW));
+            }
         }
-        // The pill is roughly two icon glyphs wide; park the peer block safely right of it.
-        ImGui.SameLine(pad + Px(86f));
-        var dl = ImGui.GetWindowDrawList();
-        var tl = ImGui.GetCursorScreenPos();
-        if (ImGui.InvisibleButton("##yapDmPeer", new Vector2(winW - pad * 2f - Px(86f), Px(34f))))
-        {
-            _openProfile(peer.ProfileId);
-        }
-        HandOnHover();
-        var center = tl + new Vector2(Px(15f), Px(17f));
-        var tex = peer.Avatar is { Length: > 0 } bytes ? _mediaCache.GetAvatar(peer.ProfileId, bytes) : null;
-        if (tex?.GetWrapOrDefault() is { } wrap)
-        {
-            dl.AddImageRounded(wrap.Handle, center - new Vector2(Px(15f), Px(15f)), center + new Vector2(Px(15f), Px(15f)),
-                Vector2.Zero, Vector2.One, 0xFFFFFFFFu, Px(15f));
-        }
-        else
-        {
-            dl.AddCircleFilled(center, Px(15f), ImGui.GetColorU32(ctx.Theme.Accent with { W = 0.35f }));
-        }
-        AvatarRings.Draw(dl, center, Px(15f), peer.FrameRef);
-        dl.AddText(tl + new Vector2(Px(36f), Px(1f)), 0xFFFFFFFFu, peer.DisplayName);
-        dl.AddText(tl + new Vector2(Px(36f), Px(18f)),
-            ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.45f)), $"@{peer.Handle}");
-        ImGui.Dummy(new Vector2(0f, Px(4f)));
+        ImGui.SetCursorScreenPos(tl + new Vector2(0f, h));
+        ImGui.Dummy(new Vector2(winW, 0f));
     }
 
     private void DrawPinnedBar(OsAppContext ctx, YapperDmMessageDto message, byte[]? peerKey, float pad, float winW)
@@ -301,10 +306,10 @@ internal sealed partial class DmChatScreen
         var tl = ImGui.GetCursorScreenPos();
         var h = Px(26f);
         dl.AddRectFilled(tl + new Vector2(pad, 0f), tl + new Vector2(winW - pad, h),
-            ImGui.GetColorU32(ctx.Theme.Accent with { W = 0.12f }), Px(8f));
+            ImGui.GetColorU32(YapperTheme.Accent with { W = 0.12f }), Px(8f));
         IconDraw.AddCentered(dl, FontAwesomeIcon.Thumbtack, Px(11f),
-            tl + new Vector2(pad + Px(13f), h * 0.5f), ImGui.GetColorU32(ctx.Theme.Accent));
-        var text = ParsedMessage.Parse(Decrypt(peerKey, message) ?? DecryptPlaceholder(peerKey))
+            tl + new Vector2(pad + Px(13f), h * 0.5f), ImGui.GetColorU32(YapperTheme.Accent));
+        var text = ParsedMessage.Parse(PreviewRaw(peerKey, message))
             .PlainText.Replace('\n', ' ');
         dl.AddText(tl + new Vector2(pad + Px(26f), (h - ImGui.GetTextLineHeight()) * 0.5f),
             ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.8f)),
@@ -496,6 +501,11 @@ internal sealed partial class DmChatScreen
             DrawImageMessage(msg, windowWidth, mine, isGroupEnd);
             return;
         }
+        if (msg.Gif is not null && msg.DeletedAtUtc is null)
+        {
+            DrawGifMessage(msg, peerKey, windowWidth, mine, isGroupStart, isGroupEnd);
+            return;
+        }
         if (decrypted && msg.DeletedAtUtc is null
             && AetherLove.Services.PartyShare.TryParse(text, out var partyId, out var partyCode, out var invite))
         {
@@ -521,7 +531,7 @@ internal sealed partial class DmChatScreen
             ImGui.PushStyleVar(ImGuiStyleVar.Alpha, entryAlpha * ImGui.GetStyle().Alpha);
         }
 
-        var bubbleColor = ImGui.ColorConvertFloat4ToU32(mine ? ChatColors.OwnBg : ChatColors.PeerBg);
+        var bubbleColor = ImGui.ColorConvertFloat4ToU32(mine ? YapperTheme.Wash : YapperTheme.Surface);
         var bubbleLeft = mine ? cursorPos.X + windowWidth - maxBubW - Px(10) : cursorPos.X + Px(10);
         if (fading)
         {
@@ -552,7 +562,7 @@ internal sealed partial class DmChatScreen
             var p = 1f - _flashTimer / FlashDuration;
             var a = MathF.Abs(MathF.Sin(p * FlashPulses * MathF.PI));
             drawList.AddRect(bubbleTL, bubbleTL + new Vector2(maxBubW, bubbleH),
-                ImGui.GetColorU32(ThemeService.Current.AccentDark with { W = a }), Px(10f), corners, Px(4f));
+                ImGui.GetColorU32(YapperTheme.Accent with { W = a }), Px(10f), corners, Px(4f));
         }
 
         ImGui.SetCursorScreenPos(bubbleTL + padding);
@@ -563,7 +573,7 @@ internal sealed partial class DmChatScreen
             if (body.Success)
             {
                 ImGui.PushStyleColor(ImGuiCol.Text,
-                    decrypted ? (mine ? ChatColors.OwnFg : ChatColors.PeerFg) : UiColors.Muted);
+                    decrypted ? (mine ? YapperTheme.Ink : YapperTheme.Ink) : UiColors.Muted);
                 ImGui.PushTextWrapPos(innerW);
                 SegmentEmoji.CaptureRightClick = true;
                 parsed.Draw();
@@ -621,7 +631,6 @@ internal sealed partial class DmChatScreen
     private void DrawMessengerInviteCard(OsAppContext ctx, YapperDmMessageDto msg, string code, float windowWidth,
         bool mine, bool isGroupEnd)
     {
-        var t = ThemeService.Current;
         var dl = ImGui.GetWindowDrawList();
         var cursorPos = ImGui.GetCursorScreenPos();
         var cardW = windowWidth * 0.72f;
@@ -646,19 +655,19 @@ internal sealed partial class DmChatScreen
             SharedUiHelpers.HandOnHover();
         }
 
-        dl.AddRectFilled(tl, br, ImGui.GetColorU32(t.Accent with { W = 0.14f }), Px(14f));
-        dl.AddRect(tl, br, ImGui.GetColorU32(t.Accent with { W = hovered && !mine ? 0.90f : 0.55f }), Px(14f),
+        dl.AddRectFilled(tl, br, ImGui.GetColorU32(YapperTheme.Accent with { W = 0.14f }), Px(14f));
+        dl.AddRect(tl, br, ImGui.GetColorU32(YapperTheme.Accent with { W = hovered && !mine ? 0.90f : 0.55f }), Px(14f),
             ImDrawFlags.None, Px(1.5f));
 
         var iconR = Px(18f);
         var iconC = new Vector2(tl.X + Px(14f) + iconR, (tl.Y + br.Y) * 0.5f);
-        dl.AddCircleFilled(iconC, iconR, ImGui.GetColorU32(t.Accent));
-        IconDraw.AddCentered(dl, FontAwesomeIcon.CommentDots, Px(16f), iconC, 0xFFFFFFFFu);
+        dl.AddCircleFilled(iconC, iconR, ImGui.GetColorU32(YapperTheme.Accent));
+        IconDraw.AddCentered(dl, FontAwesomeIcon.CommentDots, Px(16f), iconC, YapperTheme.U32(YapperTheme.OnAccent));
 
         var textX = iconC.X + iconR + Px(12f);
         var lineH = ImGui.GetTextLineHeight();
         dl.AddText(new Vector2(textX, tl.Y + Px(12f)), 0xFFFFFFFFu, Loc.T("chat.msgr_card_title"));
-        dl.AddText(new Vector2(textX, tl.Y + Px(12f) + lineH + Px(2f)), ImGui.GetColorU32(t.Accent),
+        dl.AddText(new Vector2(textX, tl.Y + Px(12f) + lineH + Px(2f)), ImGui.GetColorU32(YapperTheme.Accent),
             AetherLove.Services.MessengerShare.Display(code));
         dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * 0.82f,
             new Vector2(textX, tl.Y + Px(12f) + ((lineH + Px(2f)) * 2f)), UiColors.TextMuted,
@@ -752,7 +761,6 @@ internal sealed partial class DmChatScreen
         _partyCards.TryGetValue(partyId, out var card);
         var known = _partyCards.ContainsKey(partyId);
 
-        var t = ThemeService.Current;
         var dl = ImGui.GetWindowDrawList();
         var cursorPos = ImGui.GetCursorScreenPos();
         var cardW = windowWidth * 0.72f;
@@ -774,13 +782,14 @@ internal sealed partial class DmChatScreen
 
         ImGui.SetCursorScreenPos(tl);
         var clicked = ImGui.InvisibleButton($"##yapPartyCard{msg.Id:N}", new Vector2(cardW, cardH));
+        HandOnHover();
         var hovered = ImGui.IsItemHovered();
         var live = card is not null;
 
         dl.AddRectFilled(tl, br, ImGui.GetColorU32(live
-            ? t.Accent with { W = 0.12f }
+            ? YapperTheme.Accent with { W = 0.12f }
             : new Vector4(1f, 1f, 1f, 0.05f)), Px(14f));
-        dl.AddRect(tl, br, ImGui.GetColorU32(t.Accent with { W = live ? (hovered ? 0.90f : 0.55f) : 0.30f }),
+        dl.AddRect(tl, br, ImGui.GetColorU32(YapperTheme.Accent with { W = live ? (hovered ? 0.90f : 0.55f) : 0.30f }),
             Px(14f), ImDrawFlags.None, Px(1.5f));
 
         var y = tl.Y + Px(12f);
@@ -797,7 +806,7 @@ internal sealed partial class DmChatScreen
 
         IconDraw.AddCentered(dl, FontAwesomeIcon.UserFriends, Px(20f),
             new Vector2(tl.X + Px(26f), y + Px(20f)),
-            ImGui.GetColorU32(live ? t.Accent : UiColors.Muted));
+            ImGui.GetColorU32(live ? YapperTheme.Accent : UiColors.Muted));
 
         var textX = tl.X + Px(48f);
         var textMaxW = br.X - textX - Px(12f);
@@ -806,7 +815,7 @@ internal sealed partial class DmChatScreen
             SharedUiHelpers.HandOnHover();
             dl.AddText(new Vector2(textX, y + Px(6f)), 0xFFFFFFFFu,
                 TruncateToWidth(Loc.T("chat.party_card_title", party.HostName), textMaxW));
-            dl.AddText(new Vector2(textX, y + Px(25f)), ImGui.GetColorU32(t.Accent),
+            dl.AddText(new Vector2(textX, y + Px(25f)), ImGui.GetColorU32(YapperTheme.Accent),
                 TruncateToWidth(Loc.T("chat.party_card_members", party.MemberCount, party.MaxMembers), textMaxW));
             dl.AddText(new Vector2(tl.X + Px(14f), y + Px(48f)), UiColors.TextMuted,
                 TruncateToWidth(Loc.T("chat.party_card_join"), cardW - Px(28f)));
@@ -926,7 +935,7 @@ internal sealed partial class DmChatScreen
         var author = original.SenderProfileId == _peerId
             ? _dms.Peer(_peerId)?.DisplayName ?? string.Empty
             : Loc.T("chat.you");
-        var raw = Decrypt(peerKey, original) ?? DecryptPlaceholder(peerKey);
+        var raw = PreviewRaw(peerKey, original);
         var body = ParsedMessage.Parse(raw).PlainText.Trim();
         if (body.Length == 0)
         {
@@ -948,14 +957,13 @@ internal sealed partial class DmChatScreen
         {
             return;
         }
-        var t = ThemeService.Current;
         var dl = ImGui.GetWindowDrawList();
         var lineH = ImGui.GetTextLineHeight();
         var boxH = lineH + Px(8f);
         var tl = new Vector2(left, top);
         var br = tl + new Vector2(width, boxH);
         dl.AddRectFilled(tl, br, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.12f)), Px(6f));
-        dl.AddRectFilled(tl, new Vector2(tl.X + Px(3f), br.Y), t.AccentU32, Px(2f));
+        dl.AddRectFilled(tl, new Vector2(tl.X + Px(3f), br.Y), YapperTheme.U32(YapperTheme.Accent), Px(2f));
         dl.AddText(new Vector2(tl.X + Px(10f), tl.Y + (boxH - lineH) * 0.5f),
             ImGui.GetColorU32(new Vector4(0.85f, 0.85f, 0.90f, 0.95f)),
             TruncateToWidth(QuotePreview(peerKey, quotedId), width - Px(16f)));
@@ -1109,7 +1117,6 @@ internal sealed partial class DmChatScreen
         {
             return 0f;
         }
-        var t = ThemeService.Current;
         var dl = ImGui.GetWindowDrawList();
         var emojiSz = ImGui.GetTextLineHeight();
         var chipH = emojiSz + Px(6f);
@@ -1192,10 +1199,10 @@ internal sealed partial class DmChatScreen
             var center = (tl + tl + new Vector2(chipW, chipH)) * 0.5f;
             var half = new Vector2(chipW, chipH) * 0.5f * scale;
             var fill = isMine
-                ? t.AccentWithAlpha(0.22f * alpha)
+                ? YapperTheme.U32(YapperTheme.Accent with { W = 0.22f * alpha })
                 : ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.10f * alpha));
             dl.AddRectFilled(center - half, center + half, fill, Px(8f));
-            dl.AddRect(center - half, center + half, t.AccentWithAlpha((isMine ? 0.55f : 0.30f) * alpha),
+            dl.AddRect(center - half, center + half, YapperTheme.U32(YapperTheme.Accent with { W = (isMine ? 0.55f : 0.30f) * alpha }),
                 Px(8f), ImDrawFlags.RoundCornersAll, 1f);
 
             var es = emojiSz * scale;
@@ -1376,7 +1383,7 @@ internal sealed partial class DmChatScreen
 
         var baseCol = isOwn
             ? ImGui.ColorConvertFloat4ToU32(new Vector4(0.92f, 0.92f, 0.93f, 1f))
-            : ThemeService.Current.AccentLightU32;
+            : YapperTheme.U32(YapperTheme.Accent);
         var col = (baseCol & 0x00FFFFFFu) | ((uint)(255f * alpha) << 24);
         ImGui.PushFont(AetherLove.UiHost.PluginInterface.UiBuilder.FontIcon);
         dl.AddText(ImGui.GetFont(), ImGui.GetFontSize(), restPos + new Vector2(0f, drop), col, icon);
@@ -1414,6 +1421,7 @@ internal sealed partial class DmChatScreen
             _pendingReactionPickerId = msg.Id;
             ImGui.CloseCurrentPopup();
         }
+        HandOnHover();
         ImGui.PopStyleVar();
         ImGui.Separator();
 
@@ -1625,7 +1633,6 @@ internal sealed partial class DmChatScreen
         {
             return;
         }
-        var t = ThemeService.Current;
         var dl = ImGui.GetWindowDrawList();
         var avail = ImGui.GetContentRegionAvail().X;
         var lineH = ImGui.GetTextLineHeight();
@@ -1633,7 +1640,7 @@ internal sealed partial class DmChatScreen
         var tl = ImGui.GetCursorScreenPos();
         var br = tl + new Vector2(avail, barH);
         dl.AddRectFilled(tl, br, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.14f)), Px(6f));
-        dl.AddRectFilled(tl, new Vector2(tl.X + Px(3f), br.Y), t.AccentU32, Px(2f));
+        dl.AddRectFilled(tl, new Vector2(tl.X + Px(3f), br.Y), YapperTheme.U32(YapperTheme.Accent), Px(2f));
         dl.AddText(new Vector2(tl.X + Px(10f), tl.Y + (barH - lineH) * 0.5f),
             ImGui.GetColorU32(new Vector4(0.90f, 0.90f, 0.94f, 1f)),
             TruncateToWidth(Loc.T("chat.replying_to", QuotePreview(peerKey, id)), avail - barH - Px(16f)));
@@ -1653,7 +1660,7 @@ internal sealed partial class DmChatScreen
         var xsz = ImGui.CalcTextSize(xicon);
         dl.AddText(ImGui.GetFont(), ImGui.GetFontSize(),
             new Vector2(br.X - barH + (barH - xsz.X) * 0.5f, tl.Y + (barH - xsz.Y) * 0.5f),
-            hov ? t.AccentLightU32 : 0xFFAAAAAAu, xicon);
+            hov ? YapperTheme.U32(YapperTheme.Accent) : 0xFFAAAAAAu, xicon);
         ImGui.PopFont();
 
         ImGui.SetCursorScreenPos(new Vector2(tl.X, br.Y + Px(4f)));
@@ -1706,6 +1713,12 @@ internal sealed partial class DmChatScreen
             ImGui.CloseCurrentPopup();
             BeginDiskPick();
         }
+        if (_gifs.Available && DrawIconMenuItem(FontAwesomeIcon.Film, Loc.T("gif.attach")))
+        {
+            ImGui.CloseCurrentPopup();
+            var peer = _peerId;
+            _gifs.Open((item, _) => SendGif(peer, item));
+        }
         ImGui.Separator();
         var code = _host.MessengerCode;
         if (DrawIconMenuItem(FontAwesomeIcon.CommentDots, Loc.T("chat.menu_invite_messenger"),
@@ -1717,6 +1730,7 @@ internal sealed partial class DmChatScreen
                 _pendingMessengerSend = code;
             }
         }
+        ClosePopupUpward("##yapDmAttach");
         ImGui.EndPopup();
     }
 
@@ -1730,8 +1744,33 @@ internal sealed partial class DmChatScreen
 
         ImGui.SetCursorPosY(ImGui.GetWindowSize().Y - InputBarHeight(peer, peerKey));
         DrawEmojiAutocompleteRow();
-        ImGui.Separator();
-        ImGui.Spacing();
+        var dockTl = new Vector2(ImGui.GetWindowPos().X, ImGui.GetCursorScreenPos().Y);
+        var dockDl = ImGui.GetWindowDrawList();
+        dockDl.AddRectFilled(dockTl, ImGui.GetWindowPos() + ImGui.GetWindowSize(), YapperTheme.U32(YapperTheme.Nav));
+        dockDl.AddLine(dockTl, dockTl + new Vector2(windowWidth, 0f), YapperTheme.U32(YapperTheme.Separator));
+        ImGui.Dummy(new Vector2(0f, Px(6f)));
+        ImGui.PushStyleColor(ImGuiCol.FrameBg, YapperTheme.Surface);
+        ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, YapperTheme.Surface);
+        ImGui.PushStyleColor(ImGuiCol.FrameBgActive, YapperTheme.Surface);
+        ImGui.PushStyleColor(ImGuiCol.Button, YapperTheme.Wash);
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, System.Numerics.Vector4.Lerp(YapperTheme.Wash, System.Numerics.Vector4.One, 0.08f));
+        ImGui.PushStyleColor(ImGuiCol.ButtonActive, YapperTheme.Wash);
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, Px(12f));
+        try
+        {
+            DrawChatInputRow(peer, peerKey, inputWidth);
+        }
+        finally
+        {
+            ImGui.PopStyleVar();
+            ImGui.PopStyleColor(6);
+        }
+    }
+
+    private void DrawChatInputRow(YapAuthorDto? peer, byte[]? peerKey, float inputWidth)
+    {
+        const float SendBtn = 56f;
+        const float Gap = 4f;
 
         DrawReplyComposeBar(peerKey);
 
@@ -1744,6 +1783,7 @@ internal sealed partial class DmChatScreen
                 ImGui.OpenPopup("##yapDmAttach");
             }
         }
+        SharedUiHelpers.OpenPopupUpward("##yapDmAttach");
         DrawAttachMenu();
         ImGui.SameLine(0, Px(Gap));
 
@@ -1753,6 +1793,7 @@ internal sealed partial class DmChatScreen
             var clicked = grinTex != null
                 ? ImGui.ImageButton(grinTex.Handle, new Vector2(buttonSize - Px(8f)))
                 : ImGui.Button($"{Loc.T("chat.emoji_button")}##yapDmEmoji", new Vector2(buttonSize, 0));
+            HandOnHover();
             ImGui.PopStyleVar();
             if (clicked)
             {
@@ -1775,7 +1816,14 @@ internal sealed partial class DmChatScreen
             ChatWrapCallback);
         ImGui.SameLine(0, Px(Gap));
         var canSend = CanSend(peerKey);
-        if ((ImGui.Button(Loc.T("chat.send"), new Vector2(Px(SendBtn), 0)) || enterPressed)
+        ImGui.PushStyleColor(ImGuiCol.Button, YapperTheme.Accent);
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, System.Numerics.Vector4.Lerp(YapperTheme.Accent, System.Numerics.Vector4.One, 0.12f));
+        ImGui.PushStyleColor(ImGuiCol.ButtonActive, YapperTheme.Accent);
+        ImGui.PushStyleColor(ImGuiCol.Text, YapperTheme.OnAccent);
+        var sendClicked = ImGui.Button(Loc.T("chat.send"), new Vector2(Px(SendBtn), 0));
+        HandOnHover();
+        ImGui.PopStyleColor(4);
+        if ((sendClicked || enterPressed)
             && _inputText.Length > 0 && canSend)
         {
             SendCurrentInput(peerKey!);
@@ -1952,6 +2000,21 @@ internal sealed partial class DmChatScreen
             return null;
         }
         return _host.DecryptDm(peerKey, message.Ciphertext, message.Nonce);
+    }
+
+    /// <summary>The one-line body for the pinned bar and reply quotes. A GIF, or a picture sent without a
+    /// caption, carries no ciphertext, which is not the same as an unreadable message.</summary>
+    private string PreviewRaw(byte[]? peerKey, YapperDmMessageDto message)
+    {
+        if (message.Gif is not null)
+        {
+            return Loc.T("gif.preview");
+        }
+        if (message.Image is not null && message.Ciphertext.Length == 0)
+        {
+            return Loc.T("chat.preview_image");
+        }
+        return Decrypt(peerKey, message) ?? DecryptPlaceholder(peerKey);
     }
 
     /// <summary>The stand-in for a body that would not decrypt, picked by the reason: keys still provisioning

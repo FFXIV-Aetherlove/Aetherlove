@@ -214,5 +214,14 @@ internal static class HubErrorsEn
         // added after update 2.7.0 (move photos)
         ["huberror.main_photo_must_be_sfw"] = "The main photo must be SFW.",
         ["huberror.photo_still_checking"] = "We are still checking this photo. Try again in a minute.",
+        // added after update 2.7.2 (gifs)
+        ["huberror.gif_invalid"] = "This GIF cannot be sent. Pick another one.",
+        // added after update 2.7.2 (polls)
+        ["huberror.poll_not_found"] = "This poll is no longer available.",
+        ["huberror.poll_closed"] = "This poll is closed.",
+        ["huberror.poll_locked"] = "The team locked this poll.",
+        ["huberror.poll_invalid_picks"] = "Pick a valid answer.",
+        ["huberror.poll_comments_off"] = "This poll does not take comments.",
+        ["huberror.poll_invalid"] = "Check your poll. It needs 2 to 4 different answers.",
     };
 }

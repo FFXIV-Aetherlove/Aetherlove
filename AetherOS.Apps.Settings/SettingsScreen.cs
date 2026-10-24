@@ -82,15 +82,29 @@ public sealed partial class SettingsScreen
             _pendingLanguageView = false;
             _view = View.Language;
         }
+        else if (_pendingGeneralView)
+        {
+            _pendingGeneralView = false;
+            _view = View.General;
+        }
         else
         {
-            _languageReturnApp = null;
+            _deepLinkReturnApp = null;
         }
     }
 
     private bool _pendingWallpaperView;
     private bool _pendingLanguageView;
-    private string? _languageReturnApp;
+    private bool _pendingGeneralView;
+    private string? _deepLinkReturnApp;
+
+    /// <summary>Deep-links the next open to the general page, where the GIF switch lives (a tap on a GIF button
+    /// while GIFs are off). <paramref name="returnApp"/> makes the back pill return to that app.</summary>
+    public void RequestGeneralView(string? returnApp = null)
+    {
+        _pendingGeneralView = true;
+        _deepLinkReturnApp = returnApp;
+    }
 
     /// <summary>Deep-links the next open to the wallpaper page (a shared photo just became the wallpaper).</summary>
     public void RequestWallpaperView() => _pendingWallpaperView = true;
@@ -100,7 +114,7 @@ public sealed partial class SettingsScreen
     public void RequestLanguageView(string? returnApp = null)
     {
         _pendingLanguageView = true;
-        _languageReturnApp = returnApp;
+        _deepLinkReturnApp = returnApp;
     }
 
     /// <summary>Deep-links the next open straight to the supporter page (from a "become a supporter" pitch).
@@ -607,7 +621,7 @@ public sealed partial class SettingsScreen
 
     private void DrawGeneralPage()
     {
-        DrawSubpageBack();
+        DrawDeepLinkBack();
         DrawSubpageHeading(Loc.T("os.menu_general"), PadX);
 
         var scrollH = ImGui.GetContentRegionAvail().Y;
@@ -680,12 +694,20 @@ public sealed partial class SettingsScreen
             () => os.ShowTomestoneEmote, v => os.ShowTomestoneEmote = v);
         ImGui.SameLine();
         HelpMarker(Loc.T("settings.tomestone_emote_tooltip"));
+
+        SettingCheckbox(PadX, Loc.T("settings.gifs_load"),
+            () => os.GifsEnabled, v => os.GifsEnabled = v);
+        ImGui.SameLine();
+        HelpMarker(Loc.T("settings.gifs_help"));
+        ImGui.SetCursorPosX(Px(PadX) + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X);
+        DrawTextLink("settGifPrivacy", Loc.T("gif.privacy_link"), AetherLove.Shared.Gifs.GifRules.PrivacyPolicyUrl,
+            ImGui.GetCursorScreenPos());
         ImGui.Spacing();
     }
 
     private void DrawLanguagePage()
     {
-        DrawLanguageBack();
+        DrawDeepLinkBack();
         DrawSubpageHeading(Loc.T("settings.menu_language"), PadX);
 
         var scrollH = ImGui.GetContentRegionAvail().Y;
@@ -721,9 +743,9 @@ public sealed partial class SettingsScreen
     /// <summary>The languages page's back pill: a "translation settings" deep link that carried a return
     /// app goes back to that app (warm resume restores the translatable, back in context); a hub-opened
     /// page goes to the hub.</summary>
-    private void DrawLanguageBack()
+    private void DrawDeepLinkBack()
     {
-        if (_languageReturnApp is not { } returnApp || _shell is null)
+        if (_deepLinkReturnApp is not { } returnApp || _shell is null)
         {
             DrawSubpageBack();
             return;
@@ -742,7 +764,7 @@ public sealed partial class SettingsScreen
         }
         if (DrawFloatingBackPill(ImGui.GetCursorScreenPos(), Loc.T("settings.back_arrow"), destIcon))
         {
-            _languageReturnApp = null;
+            _deepLinkReturnApp = null;
             _view = View.Hub;
             _shell.OpenApp(returnApp);
         }

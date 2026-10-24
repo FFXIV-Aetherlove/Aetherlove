@@ -12,29 +12,45 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace AetherOS.Apps.Yapper.Screens;
 
-/// <summary>The notifications inbox: coalesced rows, mark-all-read on entry, tap-through to the yap
-/// or the actor's profile.</summary>
+/// <summary>Activity: the notification inbox under All, Replies and Mentions tabs, grouped by day. Entering marks
+/// everything read; each row taps through to the yap, the followers list, or the actor's profile.</summary>
 internal sealed class NotificationsScreen
 {
+    private static readonly YapperNotificationKind[][] TabKinds =
+    [
+        [],
+        [YapperNotificationKind.Reply],
+        [YapperNotificationKind.Mention],
+    ];
+
     private readonly IYapperHost _host;
     private readonly YapperMediaCache _mediaCache;
     private readonly Action<Guid> _openYap;
     private readonly Action<Guid> _openProfile;
     private readonly Action _openMyFollowers;
     private readonly Action _markedRead;
+    private readonly Action _back;
+    private readonly Action _openMenu;
 
-    private List<YapperNotificationDto> _rows = [];
-    private DateTimeOffset? _cursor;
-    private volatile bool _loading;
-    private volatile bool _loadedOnce;
+    private readonly TabState[] _tabs = [new(), new(), new()];
+    private int _tab;
 
     /// <summary>Arrival stamps for live pushes so a freshly landed row flashes; written on the push thread.</summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, DateTime> _flashAt = new();
 
     private const float FlashSeconds = 1.8f;
 
-    public NotificationsScreen(IYapperHost host, YapperMediaCache mediaCache,
-        Action<Guid> openYap, Action<Guid> openProfile, Action openMyFollowers, Action markedRead)
+    private sealed class TabState
+    {
+        public List<YapperNotificationDto> Rows = [];
+        public DateTimeOffset? Cursor;
+        public volatile bool Loading;
+        public volatile bool LoadedOnce;
+        public volatile string? Error;
+    }
+
+    public NotificationsScreen(IYapperHost host, YapperMediaCache mediaCache, Action<Guid> openYap,
+        Action<Guid> openProfile, Action openMyFollowers, Action markedRead, Action back, Action openMenu)
     {
         _host = host;
         _mediaCache = mediaCache;
@@ -42,15 +58,24 @@ internal sealed class NotificationsScreen
         _openProfile = openProfile;
         _openMyFollowers = openMyFollowers;
         _markedRead = markedRead;
+        _back = back;
+        _openMenu = openMenu;
     }
 
-    /// <summary>Prepends a live push so the open inbox updates without a refetch.</summary>
+    /// <summary>Prepends a live push to every tab it belongs in, so the open inbox updates without a refetch.</summary>
     public void ApplyPush(YapperNotificationDto dto)
     {
-        var rows = new List<YapperNotificationDto>(_rows);
-        rows.RemoveAll(r => r.Id == dto.Id);
-        rows.Insert(0, dto);
-        _rows = rows;
+        for (var i = 0; i < _tabs.Length; i++)
+        {
+            if (TabKinds[i].Length > 0 && Array.IndexOf(TabKinds[i], dto.Kind) < 0)
+            {
+                continue;
+            }
+            var rows = new List<YapperNotificationDto>(_tabs[i].Rows);
+            rows.RemoveAll(r => r.Id == dto.Id);
+            rows.Insert(0, dto);
+            _tabs[i].Rows = rows;
+        }
         _flashAt[dto.Id] = DateTime.UtcNow;
         if (_flashAt.Count > 64)
         {
@@ -62,51 +87,65 @@ internal sealed class NotificationsScreen
     public void OnShow()
     {
         _markedRead();
-        Refresh();
+        foreach (var state in _tabs)
+        {
+            state.LoadedOnce = false;
+        }
+        Refresh(_tab);
     }
 
-    private void Refresh()
+    private void Refresh(int tab)
     {
-        if (_loading)
+        var state = _tabs[tab];
+        if (state.Loading)
         {
             return;
         }
-        _loading = true;
+        state.Loading = true;
+        state.Error = null;
         _ = Task.Run(async () =>
         {
             try
             {
-                var page = await _host.GetNotificationsAsync(null).ConfigureAwait(false);
-                _rows = [.. page.Notifications];
-                _cursor = page.NextCursor;
-                _loadedOnce = true;
+                var page = await Fetch(tab, null).ConfigureAwait(false);
+                state.Rows = [.. page.Notifications];
+                state.Cursor = page.NextCursor;
+                state.LoadedOnce = true;
                 await _host.MarkNotificationsReadAsync().ConfigureAwait(false);
                 _markedRead();
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                state.Error = AetherLove.Services.HubErrorText.Localize(ex);
+                state.LoadedOnce = true;
             }
             finally
             {
-                _loading = false;
+                state.Loading = false;
             }
         });
     }
 
-    private void LoadMore()
+    private Task<YapperNotificationPageDto> Fetch(int tab, DateTimeOffset? cursor) =>
+        TabKinds[tab].Length == 0
+            ? _host.GetNotificationsAsync(cursor)
+            : _host.GetNotificationsByKindAsync(cursor, TabKinds[tab]);
+
+    private void LoadMore(int tab)
     {
-        if (_loading || _cursor is null)
+        var state = _tabs[tab];
+        if (state.Loading || state.Cursor is null)
         {
             return;
         }
-        _loading = true;
-        var cursor = _cursor;
+        state.Loading = true;
+        var cursor = state.Cursor;
         _ = Task.Run(async () =>
         {
             try
             {
-                var page = await _host.GetNotificationsAsync(cursor).ConfigureAwait(false);
-                var rows = new List<YapperNotificationDto>(_rows);
+                var page = await Fetch(tab, cursor).ConfigureAwait(false);
+                var rows = new List<YapperNotificationDto>(state.Rows);
                 foreach (var dto in page.Notifications)
                 {
                     if (!rows.Exists(r => r.Id == dto.Id))
@@ -114,24 +153,36 @@ internal sealed class NotificationsScreen
                         rows.Add(dto);
                     }
                 }
-                _rows = rows;
-                _cursor = page.NextCursor;
+                state.Rows = rows;
+                state.Cursor = page.NextCursor;
             }
             catch (Exception)
             {
             }
             finally
             {
-                _loading = false;
+                state.Loading = false;
             }
         });
     }
 
     public void Draw(OsAppContext ctx)
     {
-        if (!_loadedOnce && !_loading)
+        YapperChrome.ScreenHeader("yapActivity", Loc.T("os.yapper_activity_title"), _back, _openMenu);
+        var tab = YapperChrome.Tabs("yapActivity",
+            [Loc.T("os.yapper_activity_all"), Loc.T("os.yapper_activity_replies"), Loc.T("os.yapper_activity_mentions")], _tab);
+        if (tab != _tab)
         {
-            Refresh();
+            _tab = tab;
+            if (!_tabs[_tab].LoadedOnce)
+            {
+                Refresh(_tab);
+            }
+        }
+        var state = _tabs[_tab];
+        if (!state.LoadedOnce && !state.Loading)
+        {
+            Refresh(_tab);
         }
 
         PushScrollbarStyle();
@@ -142,38 +193,87 @@ internal sealed class NotificationsScreen
             return;
         }
 
-        var rows = _rows;
+        var rows = state.Rows;
         if (rows.Count == 0)
         {
-            ImGui.Dummy(new Vector2(0f, ImGui.GetWindowSize().Y * 0.4f));
-            var empty = Loc.T(_loading ? "os.yapper_loading" : "os.yapper_notif_empty");
-            ImGui.SetCursorPosX((ImGui.GetWindowSize().X - ImGui.CalcTextSize(empty).X) * 0.5f);
-            ImGui.TextColored(new Vector4(1f, 1f, 1f, 0.45f), empty);
+            var note = state.Error ?? Loc.T(state.Loading || !state.LoadedOnce ? "os.yapper_loading" : "os.yapper_notif_empty");
+            YapperChrome.CenteredNote(note);
         }
         else
         {
-            ImGui.Dummy(new Vector2(0f, Px(6f)));
+            ImGui.Dummy(new Vector2(0f, Px(10f)));
+            string? group = null;
             foreach (var row in rows)
             {
-                DrawRow(ctx, row);
+                var rowGroup = GroupKey(row.UpdatedAtUtc);
+                if (rowGroup != group)
+                {
+                    group = rowGroup;
+                    ImGui.Dummy(new Vector2(0f, Px(4f)));
+                    YapperChrome.SectionTitle(Loc.T(rowGroup));
+                    ImGui.Dummy(new Vector2(0f, Px(6f)));
+                }
+                DrawRow(row);
             }
-            if (_cursor is not null && ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - Px(200f))
+            if (state.Cursor is not null && ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - Px(200f))
             {
-                LoadMore();
+                LoadMore(_tab);
             }
+            ImGui.Dummy(new Vector2(0f, Px(16f)));
         }
         PopScrollbarStyle();
     }
 
-    private void DrawRow(OsAppContext ctx, YapperNotificationDto row)
+    private static string GroupKey(DateTimeOffset utc)
     {
-        var pad = Px(14f);
-        var winW = ImGui.GetWindowSize().X;
-        var rowH = Px(row.Snippet is null ? 52f : 66f);
+        var day = utc.ToLocalTime().Date;
+        var today = DateTime.Now.Date;
+        if (day >= today)
+        {
+            return "os.yapper_group_today";
+        }
+        if (day >= today.AddDays(-1))
+        {
+            return "os.yapper_group_yesterday";
+        }
+        return day >= today.AddDays(-6) ? "os.yapper_group_week" : "os.yapper_group_earlier";
+    }
+
+    private void DrawRow(YapperNotificationDto row)
+    {
+        var pad = Px(16f);
+        var w = ImGui.GetContentRegionAvail().X;
         var tl = ImGui.GetCursorScreenPos();
         var dl = ImGui.GetWindowDrawList();
+        var avatarR = Px(20f);
+        var textX = pad + avatarR * 2f + Px(12f);
+        var textW = w - textX - pad - Px(12f);
 
-        if (ImGui.InvisibleButton($"##yapNotif{row.Id:N}", new Vector2(winW, rowH)))
+        float headH;
+        float metaH;
+        string headline;
+        using (YapperFonts.Get(YapperText.Body)?.Push())
+        {
+            headline = Headline(row);
+            headH = ImGui.CalcTextSize(headline, false, textW).Y;
+        }
+        using (YapperFonts.Get(YapperText.Meta)?.Push())
+        {
+            metaH = ImGui.GetTextLineHeight();
+        }
+        var snippetH = 0f;
+        string? snippet = null;
+        if (row.Snippet is { Length: > 0 } raw)
+        {
+            using (YapperFonts.Get(YapperText.Support)?.Push())
+            {
+                snippet = TruncateToWidth(raw.ReplaceLineEndings(" ").Trim(), textW);
+                snippetH = ImGui.GetTextLineHeight() + Px(2f);
+            }
+        }
+        var rowH = MathF.Max(avatarR * 2f, headH + snippetH + metaH + Px(4f)) + Px(20f);
+
+        if (ImGui.InvisibleButton($"##yapNotif{row.Id:N}", new Vector2(w, rowH)))
         {
             if (row.YapId is { } yapId)
             {
@@ -193,55 +293,63 @@ internal sealed class NotificationsScreen
         HandOnHover();
         if (ImGui.IsItemHovered())
         {
-            dl.AddRectFilled(tl, tl + new Vector2(winW, rowH), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.04f)));
+            dl.AddRectFilled(tl, tl + new Vector2(w, rowH), YapperTheme.U32(YapperTheme.Hover));
         }
-        DrawFlash(ctx, dl, row.Id, tl, new Vector2(winW, rowH));
+        DrawFlash(dl, row.Id, tl, new Vector2(w, rowH));
 
-        var (icon, color) = row.Kind switch
-        {
-            YapperNotificationKind.Like => (FontAwesomeIcon.Heart, new Vector4(0.95f, 0.35f, 0.45f, 1f)),
-            YapperNotificationKind.Reply => (FontAwesomeIcon.Comment, ctx.Theme.Accent),
-            YapperNotificationKind.Repost => (FontAwesomeIcon.Retweet, new Vector4(0.30f, 0.85f, 0.45f, 1f)),
-            YapperNotificationKind.Mention => (FontAwesomeIcon.At, ctx.Theme.Accent),
-            YapperNotificationKind.Follow => (FontAwesomeIcon.UserPlus, ctx.Theme.Accent),
-            _ => (FontAwesomeIcon.Bell, new Vector4(1f, 0.78f, 0.25f, 1f)),
-        };
-        IconDraw.AddCentered(dl, icon, Px(15f), tl + new Vector2(pad + Px(9f), Px(24f)), ImGui.GetColorU32(color));
-
-        var avatarCenter = tl + new Vector2(pad + Px(38f), Px(24f));
+        var avatarCenter = tl + new Vector2(pad + avatarR, Px(10f) + avatarR);
         if (row.Actor is { } who)
         {
-            var avatar = who.Avatar is { Length: > 0 } bytes ? _mediaCache.GetAvatar(who.ProfileId, bytes) : null;
-            if (avatar?.GetWrapOrDefault() is { } wrap)
-            {
-                dl.AddImageRounded(wrap.Handle, avatarCenter - new Vector2(Px(13f), Px(13f)),
-                    avatarCenter + new Vector2(Px(13f), Px(13f)), Vector2.Zero, Vector2.One, 0xFFFFFFFFu, Px(13f));
-            }
-            else
-            {
-                dl.AddCircleFilled(avatarCenter, Px(13f), ImGui.GetColorU32(ctx.Theme.Accent with { W = 0.35f }));
-            }
-            AvatarRings.Draw(dl, avatarCenter, Px(13f), who.FrameRef);
+            YapperChrome.Avatar(dl, _mediaCache, who.ProfileId, who.Avatar, who.DisplayName, who.FrameRef, avatarCenter, avatarR);
         }
+        var (icon, color) = KindIcon(row.Kind);
+        var badgeC = avatarCenter + new Vector2(avatarR * 0.72f, avatarR * 0.72f);
+        dl.AddCircleFilled(badgeC, Px(9f), YapperTheme.U32(YapperTheme.GradientTop));
+        dl.AddCircleFilled(badgeC, Px(7.5f), YapperTheme.U32(color));
+        IconDraw.AddCentered(dl, icon, Px(8f), badgeC, YapperTheme.U32(YapperTheme.OnAccent));
 
-        dl.AddText(tl + new Vector2(pad + Px(58f), Px(8f)),
-            ImGui.GetColorU32(new Vector4(1f, 1f, 1f, row.Read ? 0.6f : 0.95f)), Headline(row));
-        dl.AddText(tl + new Vector2(pad + Px(58f), Px(26f)),
-            ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.4f)), YapCard.RelativeTime(row.UpdatedAtUtc));
-        if (row.Snippet is { } snippet)
+        var y = tl.Y + Px(10f);
+        using (YapperFonts.Get(YapperText.Body)?.Push())
         {
-            // Flatten newlines and clamp to the row: draw-list text honors \n, so a multi-line yap
-            // would otherwise bleed into the rows below.
-            var flat = snippet.ReplaceLineEndings(" ").Trim();
-            dl.AddText(tl + new Vector2(pad + Px(58f), Px(44f)),
-                ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.5f)),
-                TruncateToWidth(flat, winW - pad * 2f - Px(58f)));
+            dl.AddText(ImGui.GetFont(), ImGui.GetFontSize(), new Vector2(tl.X + textX, y),
+                YapperTheme.U32(row.Read ? YapperTheme.Ink : YapperTheme.AuthorInk), headline, textW);
         }
+        y += headH + Px(2f);
+        if (snippet is not null)
+        {
+            using (YapperFonts.Get(YapperText.Support)?.Push())
+            {
+                dl.AddText(new Vector2(tl.X + textX, y), YapperTheme.U32(YapperTheme.MutedInk), snippet);
+            }
+            y += snippetH;
+        }
+        using (YapperFonts.Get(YapperText.Meta)?.Push())
+        {
+            dl.AddText(new Vector2(tl.X + textX, y), YapperTheme.U32(YapperTheme.FaintInk), YapCard.RelativeTime(row.UpdatedAtUtc));
+        }
+        if (!row.Read)
+        {
+            dl.AddCircleFilled(new Vector2(tl.X + w - pad, tl.Y + rowH * 0.5f), Px(4f), YapperTheme.U32(YapperTheme.Accent));
+        }
+        dl.AddLine(new Vector2(tl.X + textX, tl.Y + rowH - Px(1f)), new Vector2(tl.X + w, tl.Y + rowH - Px(1f)),
+            YapperTheme.U32(YapperTheme.Separator));
         ImGui.SetCursorScreenPos(new Vector2(tl.X, tl.Y + rowH));
+        ImGui.Dummy(new Vector2(w, 0f));
     }
 
+    private static (FontAwesomeIcon Icon, Vector4 Color) KindIcon(YapperNotificationKind kind) => kind switch
+    {
+        YapperNotificationKind.Like => (FontAwesomeIcon.Heart, YapperTheme.Heart),
+        YapperNotificationKind.Reaction => (FontAwesomeIcon.Smile, YapperTheme.Heart),
+        YapperNotificationKind.Repost => (FontAwesomeIcon.Retweet, YapperTheme.Repost),
+        YapperNotificationKind.Reply => (FontAwesomeIcon.Comment, YapperTheme.Accent),
+        YapperNotificationKind.Mention => (FontAwesomeIcon.At, YapperTheme.Accent),
+        YapperNotificationKind.Follow => (FontAwesomeIcon.UserPlus, YapperTheme.Accent),
+        _ => (FontAwesomeIcon.Bell, YapperTheme.Accent),
+    };
+
     /// <summary>A fading accent wash over a row that just arrived live, so the update is unmissable.</summary>
-    private void DrawFlash(OsAppContext ctx, ImDrawListPtr dl, Guid id, Vector2 tl, Vector2 size)
+    private void DrawFlash(ImDrawListPtr dl, Guid id, Vector2 tl, Vector2 size)
     {
         if (!_flashAt.TryGetValue(id, out var at))
         {
@@ -256,8 +364,8 @@ internal sealed class NotificationsScreen
         var alpha = AetherLove.Services.AccessibilityService.ReduceMotion
             ? 0.18f
             : 0.30f * (1f - age / FlashSeconds);
-        dl.AddRectFilled(tl, tl + size, ImGui.GetColorU32(ctx.Theme.Accent with { W = alpha }));
-        dl.AddRectFilled(tl, tl + new Vector2(Px(3f), size.Y), ImGui.GetColorU32(ctx.Theme.Accent));
+        dl.AddRectFilled(tl, tl + size, YapperTheme.U32(YapperTheme.Accent with { W = alpha }));
+        dl.AddRectFilled(tl, tl + new Vector2(Px(3f), size.Y), YapperTheme.U32(YapperTheme.Accent));
     }
 
     internal static string Headline(YapperNotificationDto row)
@@ -266,6 +374,7 @@ internal sealed class NotificationsScreen
         var key = row.Kind switch
         {
             YapperNotificationKind.Like => "os.yapper_notif_like",
+            YapperNotificationKind.Reaction => "os.yapper_notif_reaction",
             YapperNotificationKind.Reply => "os.yapper_notif_reply",
             YapperNotificationKind.Repost => "os.yapper_notif_repost",
             YapperNotificationKind.Mention => "os.yapper_notif_mention",

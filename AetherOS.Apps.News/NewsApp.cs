@@ -76,6 +76,14 @@ public sealed class NewsApp : IAetherApp, IAppSettings
 
     public void OnIntent(OsIntent intent)
     {
+        if (intent.Type == OsIntents.OpenPoll)
+        {
+            if (OsIntents.TryGetId(intent, out var pollId))
+            {
+                _screen.RequestOpenPoll(pollId, OsIntents.TryGetReturnApp(intent, out var from) ? from : null);
+            }
+            return;
+        }
         var preview = intent.Type == OsIntents.OpenPreview;
         if (intent.Type != OsIntents.OpenEntry && !preview)
         {

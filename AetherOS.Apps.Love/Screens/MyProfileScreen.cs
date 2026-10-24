@@ -70,6 +70,7 @@ public partial class MyProfileScreen
     private string _favoriteMovie = "";
     private string _favoriteAnime = "";
     private string _favoriteFFCharacter = "";
+    private string _favoriteBook = "";
     private readonly bool[] _weekdayHours = new bool[24];
     private readonly bool[] _weekendHours = new bool[24];
     private readonly bool[] _syncToolsSelected = new bool[SyncToolValues.Length];
@@ -267,6 +268,7 @@ public partial class MyProfileScreen
         _favoriteMovie = b.FavoriteMovie ?? string.Empty;
         _favoriteAnime = b.FavoriteAnime ?? string.Empty;
         _favoriteFFCharacter = b.FavoriteFFCharacter ?? string.Empty;
+        _favoriteBook = b.FavoriteBook ?? string.Empty;
 
         var tzIdx = Array.FindIndex(AllTimezones, tz => tz.Id == b.Timezone);
         if (tzIdx < 0)
@@ -435,7 +437,8 @@ public partial class MyProfileScreen
         WeekdayHoursMask: HoursToMask(_weekdayHours),
         WeekendHoursMask: HoursToMask(_weekendHours),
         SyncTool: MaskOr(SyncToolValues, _syncToolsSelected,
-            (a, b) => (SyncTool)((short)a | (short)b)));
+            (a, b) => (SyncTool)((short)a | (short)b)),
+        FavoriteBook: _favoriteBook);
 
     private FiltersDto BuildFiltersDto() => new(
         WantedRaceMask: MaskOr(RaceValues, _filterRaces, (a, b) => (Race)((short)a | (short)b)),
@@ -792,6 +795,11 @@ public partial class MyProfileScreen
         ImGui.Text(Loc.T("profile.favourite_ff_character_full"));
         ImGui.SetNextItemWidth(Math.Min(w - Px(8f), Px(280f)));
         ImGui.InputText("##edFFChar", ref _favoriteFFCharacter, 128);
+        ImGui.Spacing();
+
+        ImGui.Text(Loc.T("profile.favourite_book"));
+        ImGui.SetNextItemWidth(Math.Min(w - Px(8f), Px(280f)));
+        ImGui.InputText("##edBook", ref _favoriteBook, ProfileLimits.FavoriteBookMaxLength);
         ImGui.Spacing();
 
         DrawSectionHeading(Loc.T("profile.heading_playtime"), t);

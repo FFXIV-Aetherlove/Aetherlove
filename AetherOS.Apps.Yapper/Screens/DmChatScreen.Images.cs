@@ -123,7 +123,7 @@ internal sealed partial class DmChatScreen
         var dismissed = SharedUiHelpers.DrawPageOverlayPanel("yapDmImageCompose", ImGui.GetWindowPos(),
             ImGui.GetWindowSize(), ref _composePanelH, Px(340f), innerW =>
         {
-            ModalUi.Header(innerW, Loc.T("chat.image_send_title"), ThemeService.Current.Accent);
+            ModalUi.Header(innerW, Loc.T("chat.image_send_title"), YapperTheme.Accent);
             var dl = ImGui.GetWindowDrawList();
 
             var origin = ImGui.GetCursorScreenPos();
@@ -225,7 +225,6 @@ internal sealed partial class DmChatScreen
         {
             return;
         }
-        var t = ThemeService.Current;
         var dl = ImGui.GetWindowDrawList();
         var pillW = (innerW - (gap * (n - 1))) / n;
         for (var i = 0; i < n; i++)
@@ -253,12 +252,12 @@ internal sealed partial class DmChatScreen
             }
 
             var fill = selected
-                ? ImGui.GetColorU32(t.Accent with { W = 0.9f })
+                ? ImGui.GetColorU32(YapperTheme.Accent with { W = 0.9f })
                 : hovered && !locked ? 0x26FFFFFFu : 0x14FFFFFFu;
             dl.AddRectFilled(tl, br, fill, Px(8f));
             if (selected)
             {
-                dl.AddRect(tl, br, ImGui.GetColorU32(t.AccentLight), Px(8f), ImDrawFlags.None, Px(1.2f));
+                dl.AddRect(tl, br, ImGui.GetColorU32(YapperTheme.Accent), Px(8f), ImDrawFlags.None, Px(1.2f));
             }
 
             var label = hours >= 96 ? $"{hours / 24}d" : $"{hours}h";
@@ -507,7 +506,7 @@ internal sealed partial class DmChatScreen
         var dismissed = SharedUiHelpers.DrawPageOverlayPanel("yapDmImageReport", ImGui.GetWindowPos(),
             ImGui.GetWindowSize(), ref _imageReportPanelH, Px(320f), innerW =>
         {
-            ModalUi.Header(innerW, Loc.T("chat.image_report_title"), ThemeService.Current.Accent);
+            ModalUi.Header(innerW, Loc.T("chat.image_report_title"), YapperTheme.Accent);
             ImGui.PushTextWrapPos(0f);
             ImGui.TextColored(UiColors.Hint, Loc.T("chat.image_report_hint"));
             ImGui.PopTextWrapPos();

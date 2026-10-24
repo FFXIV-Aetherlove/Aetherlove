@@ -87,6 +87,10 @@ public sealed class YapperHostService : IYapperHost
     public Task<YapperNotificationPageDto> GetNotificationsAsync(DateTimeOffset? cursor, CancellationToken ct = default)
         => _hubClient.GetYapperNotificationsAsync(cursor, ct);
 
+    public Task<YapperNotificationPageDto> GetNotificationsByKindAsync(DateTimeOffset? cursor, YapperNotificationKind[] kinds,
+        CancellationToken ct = default)
+        => _hubClient.GetYapperNotificationsByKindAsync(cursor, kinds, ct);
+
     public Task MarkNotificationsReadAsync(CancellationToken ct = default)
         => _hubClient.MarkYapperNotificationsReadAsync(ct);
 
@@ -96,11 +100,20 @@ public sealed class YapperHostService : IYapperHost
     public Task<AetherLove.Shared.Levemetes.LevemeteCardDto?> GetLevemeteCardAsync(Guid adId, CancellationToken ct = default)
         => _hubClient.GetLevemeteCardAsync(adId, ct);
 
+    public Task<AetherLove.Shared.Polls.PollDto?> GetPollAsync(Guid pollId, CancellationToken ct = default)
+        => _hubClient.GetPollAsync(pollId, Widgets.PollLanguage.Current, ct);
+
+    public Task<AetherLove.Shared.Polls.PollDto> VotePollAsync(Guid pollId, Guid[] optionIds, CancellationToken ct = default)
+        => _hubClient.VotePollAsync(pollId, optionIds, Widgets.PollLanguage.Current, ct);
+
     public Task<YapperUserRowDto[]> SearchUsersAsync(string query, CancellationToken ct = default)
         => _hubClient.SearchYapperUsersAsync(query, ct);
 
     public Task<YapPageDto> SearchYapsAsync(string query, DateTimeOffset? cursor, CancellationToken ct = default)
         => _hubClient.SearchYapsAsync(query, cursor, ct);
+
+    public Task<YapSearchPageDto> SearchYapsSortedAsync(string query, YapSearchSort sort, int offset, CancellationToken ct = default)
+        => _hubClient.SearchYapsSortedAsync(query, sort, offset, ct);
 
     public Task<YapperMyProfileDto?> GetMyProfileAsync(CancellationToken ct = default)
         => _hubClient.GetMyYapperProfileAsync(ct);
@@ -116,6 +129,9 @@ public sealed class YapperHostService : IYapperHost
 
     public Task<YapperDmMessageDto> SendDmImageAsync(SendYapperDmImageRequest req, CancellationToken ct = default)
         => _hubClient.SendYapperDmImageAsync(req, ct);
+
+    public Task<YapperDmMessageDto> SendDmGifAsync(SendYapperDmGifRequest req, CancellationToken ct = default)
+        => _hubClient.SendYapperDmGifAsync(req, ct);
 
     public Task<byte[]?> GetDmImageAsync(Guid imageId, CancellationToken ct = default)
         => _hubClient.GetYapperDmImageAsync(imageId, ct);
@@ -222,6 +238,9 @@ public sealed class YapperHostService : IYapperHost
 
     public Task SetYapLikeAsync(Guid yapId, bool liked, CancellationToken ct = default)
         => _hubClient.SetYapLikeAsync(yapId, liked, ct);
+
+    public Task SetYapReactionAsync(Guid yapId, YapReactionKind kind, CancellationToken ct = default)
+        => _hubClient.SetYapReactionAsync(yapId, kind, ct);
 
     public Task SetYapBookmarkAsync(Guid yapId, bool bookmarked, CancellationToken ct = default)
         => _hubClient.SetYapBookmarkAsync(yapId, bookmarked, ct);

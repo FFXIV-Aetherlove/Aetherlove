@@ -25,28 +25,45 @@ internal static class GameScoring
     public const double CloudHopMinSecondsPerRow = 0.26;
     public const double CloudHopMinSecondsPerLanding = 0.5;
 
-    // Crystal Catch. Catches cannot outpace the spawn interval, which floors at SpawnFloorSeconds;
-    // twin drops consume two intervals so the total never exceeds elapsed / floor. A bonus crystal is
-    // worth triple, so the richest possible catch is BonusPoints + ComboCap, which is the per-catch
-    // ceiling the server bounds with.
+    // Crystal Catch. Catches cannot outpace the spawn interval, which floors at SpawnFloorSeconds during
+    // a shower or an Attunement (0.45s otherwise). The combo multiplies every catch by up to 4 (x2 at
+    // combo 10, x3 at 25, x4 at 50), an ember crystal is the richest base at EmberPoints and a perfect
+    // or high catch adds PerfectBonus, so the richest single catch is EmberPoints * 4 + PerfectBonus.
+    // A close bomb pays ClosePoints without a catch. An Attunement's tally is capped at BonusStageCap
+    // and Metric2 counts the Attunements entered, so the server bounds catches and stages separately.
     public const int CrystalCatchPoints = 10;
-    public const int CrystalCatchBonusPoints = 30;
-    public const int CrystalCatchComboCap = 10;
-    public const float CrystalCatchSpawnFloorSeconds = 0.45f;
+    public const int CrystalCatchPrismPoints = 30;
+    public const int CrystalCatchEmberPoints = 40;
+    public const int CrystalCatchPerfectBonus = 5;
+    public const int CrystalCatchClosePoints = 25;
+    public const int CrystalCatchMeterPoints = 2_500;
+    public const int CrystalCatchBonusStageCap = 3_000;
+    public const float CrystalCatchBonusSeconds = 12f;
+    public const float CrystalCatchSpawnFloorSeconds = 0.22f;
 
-    // Hill Roll. The speed clamp is applied AFTER the downhill acceleration, so MaxSpeed is a hard
-    // ceiling on normal rolling; a turbo locks the cart at TurboSpeed for its burst, which is why the
-    // SERVER'S distance bound uses TurboSpeed, not MaxSpeed. Crystals are pre-rolled at least
-    // MinCrystalSpacing apart.
-    public const double HillRollPointsPerMetre = 0.5;
+    // Hill Roll, the mine cart runner. A point a metre, 25 a crystal, 50 or 75 on top for a treat (at
+    // most MaxTreatsPerDay per DayMetres), DodgePoints for every hazard cleared (hazards no closer than
+    // MinHazardSpacing). Speed has no top: after the tutorial the base starts at RunSpeed and a cart at
+    // its base gains SpeedGain m/s every second, and a descent or a ring carries it SpeedCeiling times
+    // over its base. Crystals average no denser than one per MetresPerCrystal over a run, the upper
+    // rail's close line included.
+    public const double HillRollPointsPerMetre = 1.0;
     public const int HillRollCrystalPoints = 25;
-    public const float HillRollMaxSpeed = 26f;
-    public const float HillRollTurboSpeed = 32f;
+    public const int HillRollTreatPoints = 50;
+    public const int HillRollAetherTreatPoints = 75;
+    public const int HillRollDodgePoints = 10;
+    public const int HillRollMinHazardSpacing = 25;
+    public const int HillRollMetresPerCrystal = 3;
+    public const int HillRollMaxTreatsPerDay = 4;
+    public const int HillRollDayMetres = 5_400;
+    public const float HillRollRunSpeed = 21f;
+    public const float HillRollSpeedGain = 0.2f;
+    public const float HillRollSpeedCeiling = 1.6f;
 
-    /// <summary>An air boost throws the cart forward far harder than a ground turbo, and it is therefore
-    /// the highest speed the game can reach, which is the one the server's distance bound must honour.</summary>
-    public const float HillRollAirBoostSpeed = 40f;
-    public const float HillRollMinCrystalSpacing = 25f;
+    /// <summary>Metres per second to the km/h the HUD shows. Not 3.6: the cart is the size of a plush
+    /// toy against hills of its own scale, and at true conversion a cruising cart read 120 km/h while
+    /// looking like a stroll (owner, 2026-09-21). At 2.5 the tutorial reads 35 and the run starts at 52.</summary>
+    public const float HillRollKmhPerSpeed = 2.5f;
 
     // Lumi-Link. Scoring is per resolve step: a group pays by size, every point in a step is multiplied
     // by the cascade depth (capped), and specials pay per cell they clear. The clock is the only budget
@@ -133,4 +150,69 @@ internal static class GameScoring
     public const int PopMaxDrop = 120;
     public const double PopMinSecondsPerRound = 6.0;
     public const int PopMaxRound = 20;
+
+    // Booper. One board that tightens: a pop pays PerCell times the square of (size - 2), so three
+    // Lumis pay 5 and twenty pay 1,620, times a stage bonus and a streak bonus for pops in quick
+    // succession. The bar is the only budget: it drains faster per stage and per elapsed second, so a
+    // run always ends, and a pop puts time back by its size. Stages are score gates: three colours
+    // become six, then the board grows a row and a column at a time from 7x10 to 15x18. The server
+    // bounds a score by elapsed time and the stage by the pops a second allows (mirror
+    // AetherLove.Server/Arcade/ArcadeScoreChecker.cs). Metric1 is the stage reached, Metric2 the
+    // biggest group popped.
+    public const int BooperPerCell = 5;
+    public const float BooperStageBonus = 0.10f;
+    public const float BooperStreakSeconds = 1.5f;
+    public const float BooperStreakBonus = 0.10f;
+    public const int BooperStreakCap = 10;
+    public const int BooperStartColumns = 7;
+    public const int BooperStartRows = 10;
+    public const int BooperStartKinds = 3;
+    public const int BooperMaxKinds = 6;
+    public const int BooperMaxStage = 11;
+    public static readonly int[] BooperStageScores =
+        [7_500, 17_000, 29_000, 40_000, 53_000, 68_000, 85_000, 105_000, 128_000, 155_000, 185_000];
+    public const float BooperDrainBase = 0.035f;
+    public const float BooperDrainPerStage = 0.12f;
+    public const float BooperDrainDoublingSeconds = 300f;
+    public const float BooperRefillBase = 0.07f;
+    public const float BooperRefillPerCell = 0.015f;
+    public const float BooperRefillCap = 0.40f;
+    public const float BooperRefillDecayPerStage = 0.08f;
+    public const float BooperMatchBiasBase = 0.15f;
+    public const float BooperMatchBiasPerKind = 0.07f;
+    public const float BooperHintSeconds = 3f;
+    public const int BooperSneezePoints = 5_000;
+    public const int BooperMeterLateStage = 9;
+    public static readonly int[] BooperLateMeterPoints = [7_500, 10_000, 15_000];
+    public const int BooperMaxPointsPerSecond = 25_000;
+    public const double BooperMinSecondsPerStage = 2.5;
+    public const int BooperMaxGroup = 270;
+
+    // Plummet. Depth is the base score, a point a metre and two while diving; the skill score is the
+    // whoosh, a pass within WhooshMargin of a hazard that could have hurt, paid per chain step up to the
+    // cap. Nothing regains a heart. The server bounds a score by ELAPSED TIME: the fall can never exceed
+    // MaxSpeed times the dive factor, hazards cannot arrive faster than the spawn gap allows, so the
+    // whoosh income has a ceiling per second too (mirror AetherLove.Server/Arcade/ArcadeScoreChecker.cs).
+    // Metric1 is the depth in metres, Metric2 the longest whoosh chain.
+    public const float PlummetChuteSpeed = 5f;
+    public const float PlummetChuteSeconds = 16f;
+    public const float PlummetTearSeconds = 4.5f;
+    public const float PlummetBaseSpeed = 16f;
+    public const float PlummetSpeedPerMetre = 1f / 60f;
+    public const float PlummetMaxSpeed = 40f;
+    public const float PlummetDiveFactor = 1.35f;
+    public const float PlummetDivePoints = 2f;
+    public const int PlummetHearts = 3;
+    public const int PlummetWhooshPoints = 50;
+    public const int PlummetWhooshChainCap = 10;
+    public const int PlummetCleanStretchMetres = 100;
+    public const int PlummetCleanStretchPoints = 100;
+    public const int PlummetCrystalPoints = 10;
+    public const int PlummetPrismPoints = 30;
+    public const int PlummetPowerMeterPoints = 2_500;
+    public const float PlummetInvulnerableSeconds = 1.2f;
+    public const float PlummetMinHazardGapSeconds = 0.5f;
+    public const float PlummetMinCrystalGapSeconds = 0.25f;
+    public const int PlummetMaxPointsPerSecond = 3_000;
+    public const int PlummetMaxSpeedForServer = 55;
 }

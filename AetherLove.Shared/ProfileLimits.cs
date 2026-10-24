@@ -9,4 +9,7 @@ public static class ProfileLimits
 
     /// <summary>Maximum raw characters for an RP character's name/title (matches the display-name column).</summary>
     public const int CharacterNameMaxLength = 50;
+
+    /// <summary>Maximum raw characters for the favourite book (matches the column width).</summary>
+    public const int FavoriteBookMaxLength = 128;
 }

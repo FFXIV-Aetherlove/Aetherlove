@@ -332,7 +332,7 @@ public sealed class SelfieCaptureOverlay : Window
             var crop = new Vector4(_shotBoxTL.X * sx, _shotBoxTL.Y * sy, _shotBoxW * sx, _shotBoxH * sy);
 
             using var shot = ScreenCaptureService.Decode(px, w, h, fmt);
-            PetSelfieCompositor.Compose(shot,
+            AetherOS.PetKit.Rendering.PetFrameCompositor.Compose(shot,
                 AetherOS.PetKit.Rendering.PetFrameRecorder.FrameQuads,
                 AetherOS.PetKit.Rendering.PetFrameRecorder.FrameStrokes,
                 new Vector2(sx, sy));
@@ -362,7 +362,7 @@ public sealed class SelfieCaptureOverlay : Window
         // for the length of one capture.
         AetherOS.PetKit.Rendering.PetFrameRecorder.Recording = false;
         AetherOS.PetKit.Rendering.PetFrameRecorder.Clear();
-        PetSelfieCompositor.Forget();
+        AetherOS.PetKit.Rendering.PetFrameCompositor.Forget();
     }
 
     private static string TempDir => Path.Combine(Path.GetTempPath(), "AetherLoveSelfie");

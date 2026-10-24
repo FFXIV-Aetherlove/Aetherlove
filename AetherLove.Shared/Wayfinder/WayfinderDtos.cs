@@ -124,4 +124,7 @@ public sealed record WayfinderGroupSubmitResultDto(
     bool WorldOk,
     int? SecondsToFind,
     int FoundCount,
-    int ParticipantCount);
+    int ParticipantCount,
+    /// <summary>True when the member has used every hint of this hunt and the selfie was not on the spot: the
+    /// band is withheld and <see cref="Verdict"/> carries nothing.</summary>
+    bool NoHint = false);

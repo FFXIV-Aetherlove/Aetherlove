@@ -23,6 +23,14 @@ public sealed class SegmentText : ISegment
     /// Set alongside <see cref="HighlightMentions"/>; mentions are inert when null.</summary>
     public static Action<string>? OnMentionClick;
 
+    /// <summary>The frame a hashtag or mention last took a click, so a click target laid over the text can stand
+    /// down for that click.</summary>
+    public static int LinkClickedFrame = -1;
+
+    /// <summary>Ambient colour for highlighted tags and mentions, set for a whole app frame by an app that draws
+    /// its own accent; null uses the phone theme accent.</summary>
+    public static uint? HighlightColor;
+
     public readonly string Text;
 
     public SegmentText(string text)
@@ -83,7 +91,7 @@ public sealed class SegmentText : ISegment
             var mentionColored = !tagColored && HighlightMentions && word.Length > 1 && word[0] == '@';
             if (tagColored || mentionColored)
             {
-                ImGui.PushStyleColor(ImGuiCol.Text, AetherLove.Services.ThemeService.Current.AccentU32);
+                ImGui.PushStyleColor(ImGuiCol.Text, HighlightColor ?? AetherLove.Services.ThemeService.Current.AccentU32);
             }
             if (wordW <= lineW || lineW < 1f)
             {
@@ -91,12 +99,16 @@ public sealed class SegmentText : ISegment
                 var opener = tagColored ? OnHashtagClick : mentionColored ? OnMentionClick : null;
                 if ((tagColored || mentionColored) && opener is { } open)
                 {
-                    if (ImGui.IsItemHovered())
+                    // Hit-tested by rect: a text item has no id, so an open target laid over the text holds the
+                    // hover and IsItemClicked would never fire here.
+                    var hovered = ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+                    if (hovered)
                     {
                         ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
                     }
-                    if (ImGui.IsItemClicked())
+                    if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
                     {
+                        LinkClickedFrame = ImGui.GetFrameCount();
                         var end = 1;
                         while (end < word.Length && (char.IsLetterOrDigit(word[end]) || word[end] == '_'))
                         {

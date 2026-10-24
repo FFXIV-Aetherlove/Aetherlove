@@ -8,6 +8,8 @@ using AetherLove;
 using AetherLove.Services;
 using AetherLove.Services.Localization;
 using AetherLove.Shared.News;
+using AetherLove.Shared.Polls;
+using AetherLove.Widgets;
 using AetherLove.UI;
 using AetherOS.Sdk;
 using Dalamud.Bindings.ImGui;
@@ -66,9 +68,32 @@ public sealed class NewsScreen
     private readonly List<string> _pendingDismissTags = new();
     private NewsSummaryDto[]? _knownAtOpen;
 
+    private readonly NewsPollSection _pollSection;
+
     public NewsScreen(INewsHost host)
     {
         _host = host;
+        _pollSection = new NewsPollSection(host);
+    }
+
+    /// <summary>Opens the announcement that carries a poll, named by the poll id (Yapper's "Open in News"). The
+    /// poll lookup runs off the draw thread and then queues an ordinary deep link.</summary>
+    public void RequestOpenPoll(Guid pollId, string? returnApp)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (await _host.GetPollAsync(pollId).ConfigureAwait(false) is { NewsId: { } newsId })
+                {
+                    RequestOpenEntry(newsId, preview: false, returnApp);
+                }
+            }
+            catch (Exception ex)
+            {
+                UiHost.Log.Warning(ex, "[NewsScreen] Poll announcement lookup failed.");
+            }
+        });
     }
 
     /// <summary>Queues a deep link from an intent; consumed at the start of the next frame so nothing touches
@@ -231,6 +256,14 @@ public sealed class NewsScreen
                 if (ct.IsCancellationRequested)
                 {
                     return;
+                }
+                if (dto?.PollId is { } pollId)
+                {
+                    _pollSection.Load(pollId);
+                }
+                else
+                {
+                    _pollSection.Reset();
                 }
                 _entry = dto;
                 _entryMissing = dto is null;
@@ -471,16 +504,20 @@ public sealed class NewsScreen
         using (UiFonts.H3?.Push())
         {
             dl.AddText(ImGui.GetFont(), ImGui.GetFontSize(), new Vector2(textX, y),
-                unread ? 0xFFFFFFFFu : ImGui.GetColorU32(UiColors.Body), TruncateToWidth(item.Title, contentW));
+                unread ? 0xFFFFFFFFu : ImGui.GetColorU32(UiColors.Body), TruncateToWidth(TitleOf(item), contentW));
         }
         y += h3H + Px(5f);
 
         var dateStr = LanguageProvider.FormatDate(item.PublishedAtUtc.ToLocalTime().Date, "d MMM yyyy");
         dl.AddText(new Vector2(textX, y), ImGui.GetColorU32(unread ? t.AccentLight : UiColors.Muted), dateStr);
+        var chipX = textX + ImGui.CalcTextSize(dateStr).X + Px(8f);
         if (unread)
         {
-            var dateW = ImGui.CalcTextSize(dateStr).X;
-            DrawNewPill(dl, new Vector2(textX + dateW + Px(8f), y - Px(1.5f)), t);
+            chipX += DrawNewPill(dl, new Vector2(chipX, y - Px(1.5f)), t) + Px(6f);
+        }
+        if (item.PollId is not null)
+        {
+            DrawPollChip(dl, new Vector2(chipX, y - Px(1.5f)), t);
         }
         y += lineH + (hasPreview ? Px(7f) : 0f);
 
@@ -505,7 +542,8 @@ public sealed class NewsScreen
         ImGui.Dummy(new Vector2(1f, Px(10f)));
     }
 
-    private static void DrawNewPill(ImDrawListPtr dl, Vector2 pos, ThemeDefinition t)
+    /// <summary>Draws the "New" pill and returns its width.</summary>
+    private static float DrawNewPill(ImDrawListPtr dl, Vector2 pos, ThemeDefinition t)
     {
         var label = Loc.T("os.news_new");
         var sz = ImGui.CalcTextSize(label);
@@ -514,7 +552,28 @@ public sealed class NewsScreen
         var w = sz.X + padX * 2f;
         dl.AddRectFilled(pos, pos + new Vector2(w, h), ImGui.GetColorU32(t.Accent with { W = 0.90f }), h * 0.5f);
         dl.AddText(pos + new Vector2(padX, Px(1.5f)), 0xFFFFFFFFu, label);
+        return w;
     }
+
+    /// <summary>Marks a poll announcement in the list: an outlined pill with the poll glyph.</summary>
+    private static void DrawPollChip(ImDrawListPtr dl, Vector2 pos, ThemeDefinition t)
+    {
+        var label = Loc.T("os.polls_chip");
+        var sz = ImGui.CalcTextSize(label);
+        var iconW = Px(12f);
+        var padX = Px(7f);
+        var h = sz.Y + Px(3f);
+        var w = padX + iconW + Px(4f) + sz.X + padX;
+        var col = ImGui.GetColorU32(t.AccentLight);
+        dl.AddRect(pos, pos + new Vector2(w, h), col, h * 0.5f, ImDrawFlags.None, Px(1.2f));
+        IconDraw.AddCentered(dl, FontAwesomeIcon.Poll, Px(10f), pos + new Vector2(padX + iconW * 0.5f, h * 0.5f), col);
+        dl.AddText(pos + new Vector2(padX + iconW + Px(4f), Px(1.5f)), col, label);
+    }
+
+    /// <summary>A poll announcement's title is its question in the player's language; any other entry keeps
+    /// its authored title.</summary>
+    private static string TitleOf(NewsSummaryDto item) =>
+        item.PollQuestion is { } question ? PollLanguage.Text(question) : item.Title;
 
     /// <summary>Featured (newest) entry card with larger headline and "Latest" ribbon.</summary>
     private void DrawFeaturedCard(NewsSummaryDto item, float listW)
@@ -575,12 +634,16 @@ public sealed class NewsScreen
         using (UiFonts.H1?.Push())
         {
             dl.AddText(ImGui.GetFont(), ImGui.GetFontSize(), new Vector2(x, y),
-                unread ? 0xFFFFFFFFu : ImGui.GetColorU32(UiColors.Body), TruncateToWidth(item.Title, contentW));
+                unread ? 0xFFFFFFFFu : ImGui.GetColorU32(UiColors.Body), TruncateToWidth(TitleOf(item), contentW));
         }
         y += h1H + Px(7f);
 
         var dateStr = LanguageProvider.FormatDate(item.PublishedAtUtc.ToLocalTime().Date, "dddd, d MMMM yyyy");
         dl.AddText(new Vector2(x, y), ImGui.GetColorU32(unread ? t.AccentLight : UiColors.Muted), dateStr);
+        if (item.PollId is not null)
+        {
+            DrawPollChip(dl, new Vector2(x + ImGui.CalcTextSize(dateStr).X + Px(8f), y - Px(1.5f)), t);
+        }
         y += lineH + (hasPreview ? Px(9f) : 0f);
 
         if (hasPreview)
@@ -615,8 +678,9 @@ public sealed class NewsScreen
         ImGui.Dummy(new Vector2(1f, Px(22f)));
     }
 
-    /// <summary>The right-aligned "Share" pill on the detail header; offers the entry to the OS share sheet.</summary>
-    private void DrawShareNewsPill(float rowY, NewsDto entry, IShareService share, float rightEdge)
+    /// <summary>The right-aligned "Share" pill on the detail header; offers the entry to the OS share sheet. A
+    /// shareable poll announcement is offered as its poll, so Yapper can post it and players vote in place.</summary>
+    private void DrawShareNewsPill(float rowY, NewsDto entry, IShareService share, float rightEdge, PollDto? poll)
     {
         var t = ThemeService.Current;
         var dl = ImGui.GetWindowDrawList();
@@ -632,6 +696,7 @@ public sealed class NewsScreen
 
         ImGui.SetCursorScreenPos(tl);
         var clicked = ImGui.InvisibleButton("##newsShareBtn", new Vector2(pillW, pillH));
+        HandOnHover();
         var hovered = ImGui.IsItemHovered();
 
         dl.AddRectFilled(tl, tl + new Vector2(pillW, pillH),
@@ -642,7 +707,18 @@ public sealed class NewsScreen
             new Vector2(tl.X + padX, tl.Y + (pillH - iconSz.Y) * 0.5f), ImGui.GetColorU32(t.AccentLight));
         dl.AddText(new Vector2(tl.X + padX + iconSz.X + gap, tl.Y + (pillH - labelSz.Y) * 0.5f), 0xFFFFFFFFu, label);
 
-        if (clicked)
+        if (clicked && poll is { Shareable: true })
+        {
+            var question = PollLanguage.Text(poll.Question);
+            share.Offer(new ShareItem
+            {
+                Type = ShareTypes.Poll,
+                RefId = poll.Id.ToString("D"),
+                Title = question,
+                SourceAppId = "news",
+            }, title: question);
+        }
+        else if (clicked)
         {
             share.Offer(new ShareItem
             {
@@ -678,11 +754,17 @@ public sealed class NewsScreen
         {
             BackToList();
         }
-        // A published entry can be shared into a chat; a draft/preview has no public id others could open.
-        if (_entry is { } shareEntry && !_isPreview && _share is { } share && share.CanShare(ShareTypes.News))
+        // A published entry can be shared into a chat; a draft/preview has no public id others could open. A poll
+        // announcement shares as its poll when staff allowed it, and as a plain entry otherwise.
+        var sharePoll = _entry?.PollId is not null && _pollSection.Poll is { Shareable: true } shareable
+            && shareable.State != PollState.Unavailable && _share?.CanShare(ShareTypes.Poll) == true
+            ? shareable
+            : null;
+        if (_entry is { } shareEntry && !_isPreview && _share is { } share
+            && (sharePoll is not null || share.CanShare(ShareTypes.News)))
         {
             var restore = ImGui.GetCursorPos();
-            DrawShareNewsPill(headerRowY, shareEntry, share, innerRight);
+            DrawShareNewsPill(headerRowY, shareEntry, share, innerRight, sharePoll);
             ImGui.SetCursorPos(restore);
         }
         ImGui.Spacing();
@@ -707,7 +789,10 @@ public sealed class NewsScreen
         using (UiFonts.H1?.Push())
         {
             ImGui.PushTextWrapPos(Px(Pad) + contentW);
-            ImGui.TextColored(t.AccentLight, _entry?.Title ?? Loc.T("news.unavailable"));
+            var title = _entry?.PollId is not null && _pollSection.Poll is { } titledPoll
+                ? PollLanguage.Text(titledPoll.Question)
+                : _entry?.Title ?? Loc.T("news.unavailable");
+            ImGui.TextColored(t.AccentLight, title);
             ImGui.PopTextWrapPos();
         }
 
@@ -733,7 +818,12 @@ public sealed class NewsScreen
         ImGui.Spacing();
 
         var bodyRendered = false;
-        if (_entry is { Lines.Length: > 0 })
+        if (_entry is { PollId: not null })
+        {
+            bodyRendered = true;
+            _pollSection.Draw(Px(Pad), contentW);
+        }
+        else if (_entry is { Lines.Length: > 0 })
         {
             bodyRendered = true;
             _renderer.Draw($"news_{_entry.Id:N}", _entry.Lines, Px(Pad), contentW);

@@ -342,6 +342,12 @@ public sealed partial class AetherHubContext
     public async Task<EncryptedMessageDto> SendChatImageAsync(SendChatImageRequest req, CancellationToken ct = default) =>
         await (await ConnAsync(ct)).InvokeAsync<EncryptedMessageDto>("SendChatImageAsync", req, ct).ConfigureAwait(false);
 
+    public async Task<EncryptedMessageDto> SendChatGifAsync(SendChatGifRequest req, CancellationToken ct = default) =>
+        await (await ConnAsync(ct)).InvokeAsync<EncryptedMessageDto>("SendChatGifAsync", req, ct).ConfigureAwait(false);
+
+    public async Task<AetherLove.Shared.Gifs.GifAccessDto> GetGifAccessAsync(CancellationToken ct = default) =>
+        await (await ConnAsync(ct)).InvokeAsync<AetherLove.Shared.Gifs.GifAccessDto>("GetGifAccess", ct).ConfigureAwait(false);
+
     public async Task<byte[]?> GetChatImageAsync(Guid imageId, CancellationToken ct = default) =>
         await (await ConnAsync(ct)).InvokeAsync<byte[]?>("GetChatImageAsync", imageId, ct).ConfigureAwait(false);
 

@@ -4,9 +4,7 @@ using System.Collections.Generic;
 namespace AetherOS.Apps.Aetherling.Ui;
 
 /// <summary>The client's shell roster: store ref to asset folder and display name. Names are the
-/// creatures' own, literal English like <c>ReactionDef</c> names, identical in every language.
-/// Pinch ships in this list and in the assets but nothing grants it this release; ownership is the
-/// only gate, so listing it here costs nothing and a future grant needs no client change.</summary>
+/// creatures' own, literal English like <c>ReactionDef</c> names, identical in every language.</summary>
 internal static class ShellCatalog
 {
     internal readonly record struct ShellDef(string Ref, string Folder, string Name);
@@ -27,6 +25,18 @@ internal static class ShellCatalog
         new("shell-grumblev1", "grumblev1", "Grumble"),
         new("shell-mufflev1", "mufflev1", "Muffle"),
         new("shell-chimev1", "chimev1", "Chime"),
+        new("shell-glintv1", "glintv1", "Glint"),
+        new("shell-creasev1", "creasev1", "Crease"),
+        new("shell-blazev1", "blazev1", "Blaze"),
+        new("shell-jitterv1", "jitterv1", "Jitter"),
+        new("shell-driftv1", "driftv1", "Drift"),
+        new("shell-nuzzlev1", "nuzzlev1", "Nuzzle"),
+        new("shell-rifflev1", "rifflev1", "Riffle"),
+        new("shell-ochrev1", "ochrev1", "Ochre"),
+        new("shell-liltv1", "liltv1", "Lilt"),
+        new("shell-kindlev1", "kindlev1", "Kindle"),
+        new("shell-fizzv1", "fizzv1", "Fizz"),
+        new("shell-glistenv1", "glistenv1", "Glisten"),
     ];
 
     public static ShellDef? Find(string itemRef)
@@ -67,15 +77,45 @@ internal static class ShellCatalog
         _ => "",
     };
 
+    /// <summary>And the third milestone's, mirroring <c>AetherlingCatalog.ThirdShellRef</c>.</summary>
+    public static string ThirdFor(string elementKey) => elementKey switch
+    {
+        "fire" => "shell-blazev1",
+        "ice" => "shell-driftv1",
+        "wind" => "shell-creasev1",
+        "earth" => "shell-glintv1",
+        "lightning" => "shell-jitterv1",
+        "water" => "shell-crabv1",
+        _ => "",
+    };
+
+    /// <summary>And the fourth milestone's, the kit evolutions, mirroring <c>AetherlingCatalog.FourthShellRef</c>.</summary>
+    public static string FourthFor(string elementKey) => elementKey switch
+    {
+        "fire" => "shell-kindlev1",
+        "ice" => "shell-glistenv1",
+        "wind" => "shell-liltv1",
+        "earth" => "shell-ochrev1",
+        "lightning" => "shell-fizzv1",
+        "water" => "shell-rifflev1",
+        _ => "",
+    };
+
+    /// <summary>The shared kit, earned on total feeds rather than one diet; mirrors
+    /// <c>AetherlingCatalog.SharedFormRef</c>. It has no element.</summary>
+    public const string SharedForm = "shell-nuzzlev1";
+
     /// <summary>The element a form attunes the creature to: the one whose diet earned it. Read off the
-    /// two tables above rather than a third one, exactly as the server reads it off its own pair. Empty
+    /// milestone tables above rather than a separate one, exactly as the server reads its own. Empty
     /// for the trueform and for a form nothing grants, where the born element stands.</summary>
     public static string ElementOf(string itemRef)
     {
         foreach (var key in ElementKeys)
         {
             if (string.Equals(FirstFor(key), itemRef, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(SecondFor(key), itemRef, StringComparison.OrdinalIgnoreCase))
+                || string.Equals(SecondFor(key), itemRef, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ThirdFor(key), itemRef, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(FourthFor(key), itemRef, StringComparison.OrdinalIgnoreCase))
             {
                 return key;
             }

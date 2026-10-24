@@ -268,7 +268,9 @@ internal sealed partial class PetScreen
                 ImGui.SetTooltip(FeedingTooltip(ctx, core) + "\n\n" + BasketTooltip(ctx, element, owned, full));
             }
             if (pressed && canShop)
+            {
                 _emptyCrystal = element;
+            }
             if (ImGui.IsItemActivated() && usable && _carried is null)
             {
                 _carried = element;

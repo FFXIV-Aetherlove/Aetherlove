@@ -17,6 +17,7 @@ public static class ShellServiceCollectionExtensions
         services.AddSingleton<OsTour>();
         services.AddSingleton<NewAppOffer>();
         services.AddSingleton<TranslationOffer>();
+        services.AddSingleton<GifOffer>();
         services.AddSingleton<TogetherOnboarding>();
         services.AddSingleton<WallpaperService>();
         services.AddSingleton<NotificationShade>();

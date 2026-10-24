@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using AetherLove.Services;
 using AetherLove.Services.Localization;
+using AetherLove.Shared;
 using AetherLove.Shared.Profile.Enums;
 using AetherLove.UI;
 using Dalamud.Bindings.ImGui;
@@ -51,6 +52,7 @@ public partial class OnboardingScreen
     private string _favoriteMovie       = "";
     private string _favoriteAnime       = "";
     private string _favoriteFFCharacter = "";
+    private string _favoriteBook = "";
 
 
     /// <summary>Renders optional profile fields: FFXIV favorites, music links, and availability settings.</summary>
@@ -102,6 +104,8 @@ public partial class OnboardingScreen
         DrawExtrasTextField("##favMovie", Loc.T("onboarding.opt_fav_movie"), ref _favoriteMovie, inputW);
         DrawExtrasTextField("##favAnime", Loc.T("onboarding.opt_fav_anime"), ref _favoriteAnime, inputW);
         DrawExtrasTextField("##favFFChar", Loc.T("onboarding.opt_fav_ff_character"), ref _favoriteFFCharacter, inputW);
+        DrawExtrasTextField("##favBook", Loc.T("onboarding.opt_fav_book"), ref _favoriteBook, inputW,
+            ProfileLimits.FavoriteBookMaxLength);
 
         DrawExtrasHeading(Loc.T("onboarding.opt_music_heading"), t, Loc.T("onboarding.opt_music_tip"));
         var musicW = Math.Min(w, Px(280f));
@@ -155,13 +159,13 @@ public partial class OnboardingScreen
         ImGui.Spacing();
     }
 
-    private static void DrawExtrasTextField(string id, string label, ref string value, float width)
+    private static void DrawExtrasTextField(string id, string label, ref string value, float width, int maxLength = 128)
     {
         ImGui.SetCursorPosX(Px(20f));
         ImGui.Text(label);
         ImGui.SetCursorPosX(Px(20f));
         ImGui.SetNextItemWidth(width);
-        ImGui.InputText(id, ref value, 128);
+        ImGui.InputText(id, ref value, maxLength);
         ImGui.Spacing();
     }
 

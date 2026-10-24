@@ -401,16 +401,19 @@ public partial class ChatScreen
         }
     }
 
-    private (string Text, bool IsOwn, bool Found) MessageInfo(Guid id)
+    private (string Text, bool IsOwn, bool Found, bool IsGif) MessageInfo(Guid id)
     {
         lock (_messagesLock)
         {
             foreach (var m in _messages)
             {
-                if (m.Id == id) { return (m.Text, m.IsOwn, true); }
+                if (m.Id == id)
+                {
+                    return (m.Text, m.IsOwn, true, m.Gif is not null && !m.IsDeleted);
+                }
             }
         }
-        return (string.Empty, false, false);
+        return (string.Empty, false, false, false);
     }
 
     private void JumpToMessage(Guid id)
@@ -429,10 +432,20 @@ public partial class ChatScreen
             return Loc.T("chat.quote_unavailable");
         }
         var author = info.IsOwn ? Loc.T("chat.you") : _peerName;
+        if (info.IsGif)
+        {
+            return $"{author}: {Loc.T("gif.preview")}";
+        }
         // PlainText drops emoji shortcodes; fall back to the raw text so an emoji-only message isn't an empty preview.
         var body = ParsedMessage.Parse(info.Text).PlainText.Trim();
-        if (body.Length == 0) { body = info.Text.Trim(); }
-        if (body.Length == 0) { body = Loc.T("chat.quote_generic"); }
+        if (body.Length == 0)
+        {
+            body = info.Text.Trim();
+        }
+        if (body.Length == 0)
+        {
+            body = Loc.T("chat.quote_generic");
+        }
         return $"{author}: {body}";
     }
 
@@ -669,12 +682,16 @@ public partial class ChatScreen
             ImGui.CloseCurrentPopup();
             ToggleMyPin(msg.Id);
         }
-        if (DrawIconMenuItem(FontAwesomeIcon.Copy, Loc.T("chat.menu_copy_message")))
+        var hasText = msg.Gif is null || msg.Text.Length > 0;
+        if (hasText && DrawIconMenuItem(FontAwesomeIcon.Copy, Loc.T("chat.menu_copy_message")))
         {
             ImGui.CloseCurrentPopup();
             CopyTextWithLinkWarning(msg.Text);
         }
-        _translate.DrawMenuItems(msg.Id, msg.Text);
+        if (hasText)
+        {
+            _translate.DrawMenuItems(msg.Id, msg.Text);
+        }
         // An unsent optimistic message has no server row yet, so it can't be deleted until it lands.
         if (msg.IsOwn && !_unsentTempIds.Contains(msg.Id)
             && DrawIconMenuItem(FontAwesomeIcon.TrashAlt, Loc.T("chat.delete_message"), UiColors.MenuDanger))
@@ -770,6 +787,7 @@ public partial class ChatScreen
                     {
                         Text = Loc.T("chat.deleted_by_author"),
                         IsDeleted = true,
+                        Gif = null,
                     };
                     break;
                 }
@@ -867,7 +885,9 @@ public partial class ChatScreen
         foreach (var id in ids)
         {
             var info = MessageInfo(id);
-            var preview = ParsedMessage.Parse(info.Found ? info.Text : Loc.T("chat.quote_unavailable")).PlainText.Trim();
+            var preview = info.IsGif
+                ? Loc.T("gif.preview")
+                : ParsedMessage.Parse(info.Found ? info.Text : Loc.T("chat.quote_unavailable")).PlainText.Trim();
             if (preview.Length == 0)
             {
                 preview = info.Found ? info.Text.Trim() : Loc.T("chat.quote_unavailable");

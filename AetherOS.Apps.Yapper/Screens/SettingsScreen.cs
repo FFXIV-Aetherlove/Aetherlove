@@ -22,7 +22,7 @@ internal sealed class SettingsScreen
     /// <summary>How long a page takes to slide in, in seconds.</summary>
     private const double SlideSeconds = 0.20;
 
-    private enum View { Hub, Profile, Rating, Notifications, Muted, Blocked, Deleted }
+    private enum View { Hub, Profile, Rating, Notifications, Muted, Blocked, Deleted, Appearance }
 
     private readonly IYapperHost _host;
     private readonly YapperMediaCache _mediaCache;
@@ -59,9 +59,15 @@ internal sealed class SettingsScreen
     private readonly AetherLove.Widgets.RingPickerUi _ringPicker = new();
     private bool _ringInit;
 
+    private readonly Func<YapperAppearance> _appearance;
+    private readonly Action<YapperAppearance> _setAppearance;
+    private readonly Func<OsTheme> _phoneTheme;
+    private readonly YapperAppearanceUi _appearanceUi = new();
+
     public SettingsScreen(IYapperHost host, YapperMediaCache mediaCache,
         Func<YapperMyProfileDto?> me, Action<YapperMyProfileDto> meUpdated, Action back,
-        Action<string, string, string, bool, Action> confirm, Action onDeleted)
+        Action<string, string, string, bool, Action> confirm, Action onDeleted,
+        Func<YapperAppearance> appearance, Action<YapperAppearance> setAppearance, Func<OsTheme> phoneTheme)
     {
         _host = host;
         _mediaCache = mediaCache;
@@ -70,7 +76,13 @@ internal sealed class SettingsScreen
         _back = back;
         _confirm = confirm;
         _onDeleted = onDeleted;
+        _appearance = appearance;
+        _setAppearance = setAppearance;
+        _phoneTheme = phoneTheme;
     }
+
+    /// <summary>Opens straight on the profile editor, for the profile's Edit button.</summary>
+    public void OpenProfilePage() => Navigate(View.Profile);
 
     public void OnShow()
     {
@@ -83,10 +95,42 @@ internal sealed class SettingsScreen
     }
 
     /// <summary>The in-app page (profile gear); its back pill returns to the profile.</summary>
-    public void Draw(OsAppContext ctx) => DrawShell(ctx, _back, FontAwesomeIcon.User);
+    public void Draw(OsAppContext ctx)
+    {
+        _inApp = true;
+        DrawShell(ctx, _back, FontAwesomeIcon.User);
+    }
 
     /// <summary>The IAppSettings body, shown inside the OS Settings app.</summary>
-    public void DrawSettings(OsAppContext ctx, Action? onBack) => DrawShell(ctx, onBack, FontAwesomeIcon.Cog);
+    public void DrawSettings(OsAppContext ctx, Action? onBack)
+    {
+        _inApp = false;
+        DrawShell(ctx, onBack, FontAwesomeIcon.Cog);
+    }
+
+    /// <summary>Inside Yapper the pages wear Yapper's own header; inside the OS Settings app they keep the phone's.</summary>
+    private bool _inApp;
+
+    private void DrawHeader(string title, Action? back, FontAwesomeIcon backIcon)
+    {
+        if (_inApp)
+        {
+            YapperChrome.ScreenHeader($"yapSett{_view}", title, back, null);
+            return;
+        }
+        ImGui.Spacing();
+        ImGui.Spacing();
+        if (back is not null)
+        {
+            ImGui.SetCursorPosX(Px(PadX));
+            if (DrawFloatingBackPill(ImGui.GetCursorScreenPos(), Loc.T("settings.back_arrow"), backIcon))
+            {
+                back();
+            }
+            ImGui.Spacing();
+        }
+        DrawSubpageHeading(title, PadX);
+    }
 
     private void Navigate(View view, bool forward = true)
     {
@@ -160,24 +204,22 @@ internal sealed class SettingsScreen
             case View.Blocked:
                 DrawPage(ctx, winW, Loc.T("os.yapper_settings_blocked"), () => DrawUserList(ctx, winW, _blocked, unblock: true));
                 break;
+            case View.Appearance:
+                DrawPage(ctx, winW, Loc.T("os.yapper_menu_appearance"), () =>
+                {
+                    var indent = Px(PadX);
+                    ImGui.Indent(indent);
+                    _setAppearance(_appearanceUi.Draw("yapSettLook", winW - indent * 2f, _appearance(), _phoneTheme()));
+                    ImGui.Unindent(indent);
+                });
+                break;
         }
     }
 
     private void DrawHub(OsAppContext ctx, float winW, Action? hostBack, FontAwesomeIcon backIcon)
     {
-        var accent = ctx.Theme.Accent;
-        ImGui.Spacing();
-        ImGui.Spacing();
-        if (hostBack is not null)
-        {
-            ImGui.SetCursorPosX(Px(PadX));
-            if (DrawFloatingBackPill(ImGui.GetCursorScreenPos(), Loc.T("settings.back_arrow"), backIcon))
-            {
-                hostBack();
-            }
-            ImGui.Spacing();
-        }
-        DrawSubpageHeading(Loc.T("os.yapper_settings_title"), PadX);
+        var accent = YapperTheme.Accent;
+        DrawHeader(Loc.T("os.yapper_settings_title"), hostBack, backIcon);
 
         var me = _me();
         if (me is null)
@@ -208,6 +250,8 @@ internal sealed class SettingsScreen
         {
             new(FontAwesomeIcon.IdBadge, accent, Loc.T("os.yapper_settings_profile"), 0, false,
                 () => Navigate(View.Profile)),
+            new(FontAwesomeIcon.Palette, accent, Loc.T("os.yapper_menu_appearance"), 0, false,
+                () => Navigate(View.Appearance)),
             new(FontAwesomeIcon.EyeSlash, accent, Loc.T("os.yapper_ob_rating_title"), 0, false,
                 () => Navigate(View.Rating)),
             new(FontAwesomeIcon.Bell, accent, Loc.T("os.yapper_settings_notifs"), 0, false,
@@ -240,8 +284,8 @@ internal sealed class SettingsScreen
         var tl = new Vector2(origin.X + pad, origin.Y);
         var br = new Vector2(origin.X + winW - pad, origin.Y + h);
         OsDrawShared.RoundedGradient(dl, tl, br, Px(14f),
-            ctx.Theme.Accent with { W = 0.22f }, ctx.Theme.Accent with { W = 0.06f });
-        dl.AddRect(tl, br, ImGui.GetColorU32(ctx.Theme.Accent with { W = 0.35f }), Px(14f), ImDrawFlags.None, Px(1f));
+            YapperTheme.Accent with { W = 0.22f }, YapperTheme.Accent with { W = 0.06f });
+        dl.AddRect(tl, br, ImGui.GetColorU32(YapperTheme.Accent with { W = 0.35f }), Px(14f), ImDrawFlags.None, Px(1f));
 
         var r = Px(24f);
         var centre = new Vector2(tl.X + Px(16f) + r, (tl.Y + br.Y) * 0.5f);
@@ -270,15 +314,7 @@ internal sealed class SettingsScreen
 
     private void DrawPage(OsAppContext ctx, float winW, string title, Action body)
     {
-        ImGui.Spacing();
-        ImGui.Spacing();
-        ImGui.SetCursorPosX(Px(PadX));
-        if (DrawFloatingBackPill(ImGui.GetCursorScreenPos(), Loc.T("settings.back_arrow"), FontAwesomeIcon.Cog))
-        {
-            Navigate(View.Hub, forward: false);
-        }
-        ImGui.Spacing();
-        DrawSubpageHeading(title, PadX);
+        DrawHeader(title, () => Navigate(View.Hub, forward: false), FontAwesomeIcon.Cog);
 
         PushScrollbarStyle();
         using var scroll = ImRaii.Child($"##yapSettBody{title}", new Vector2(0f, ImGui.GetContentRegionAvail().Y), false);
@@ -316,7 +352,7 @@ internal sealed class SettingsScreen
         using (ImRaii.Disabled(_profileSaving || !dirty || _editName.Trim().Length == 0))
         {
             if (DrawPill(Loc.T("os.yapper_edit_save"), "yapEditSave", winW - Px(PadX) * 2f,
-                    ctx.Theme.Accent, FontAwesomeIcon.Check))
+                    YapperTheme.Accent, FontAwesomeIcon.Check))
             {
                 SaveProfile();
             }
@@ -341,7 +377,7 @@ internal sealed class SettingsScreen
             && _renameHandle.Trim().Length >= YapperLimits.HandleMinLength;
         using (ImRaii.Disabled(!canRename))
         {
-            if (DrawPill(Loc.T("os.yapper_rename_btn"), "yapRenameBtn", Px(88f), ctx.Theme.Accent, null))
+            if (DrawPill(Loc.T("os.yapper_rename_btn"), "yapRenameBtn", Px(88f), YapperTheme.Accent, null))
             {
                 Rename();
             }
@@ -436,7 +472,7 @@ internal sealed class SettingsScreen
             return;
         }
 
-        var accent = unblock ? DangerColor : ctx.Theme.Accent;
+        var accent = unblock ? DangerColor : YapperTheme.Accent;
         var label = Loc.T(unblock ? "os.yapper_unblock_btn" : "os.yapper_menu_unmute");
         var pillW = ImGui.CalcTextSize(label).X + Px(26f);
         foreach (var row in rows)
@@ -492,7 +528,7 @@ internal sealed class SettingsScreen
         var dl = ImGui.GetWindowDrawList();
         var iconCentre = new Vector2(ImGui.GetWindowPos().X + winW * 0.5f, ImGui.GetCursorScreenPos().Y);
         IconDraw.AddCentered(dl, FontAwesomeIcon.CheckCircle, Px(38f), iconCentre,
-            ImGui.GetColorU32(ctx.Theme.Accent));
+            ImGui.GetColorU32(YapperTheme.Accent));
         ImGui.Dummy(new Vector2(0f, Px(46f)));
 
         using (UiFonts.H2?.Push())
@@ -510,7 +546,7 @@ internal sealed class SettingsScreen
         ImGui.Dummy(new Vector2(0f, Px(20f)));
         ImGui.SetCursorPosX(Px(PadX) * 2f);
         if (DrawPill(Loc.T("os.yapper_deleted_home"), "yapDeletedHome", winW - Px(PadX) * 4f,
-                ctx.Theme.Accent, FontAwesomeIcon.Home))
+                YapperTheme.Accent, FontAwesomeIcon.Home))
         {
             _view = View.Hub;
             _onDeleted();

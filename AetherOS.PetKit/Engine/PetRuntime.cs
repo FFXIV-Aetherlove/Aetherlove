@@ -1296,9 +1296,23 @@ public sealed class PetRuntime
 
         _fx.Draw(dl, bottomCentre, size, behind: true);
 
+        var earsFront = _assets?.Manifest.EarsFront ?? false;
         foreach (var def in _wornBehind)
         {
             if (!props && def.Slot is AccessoryDef.NookSlot or AccessoryDef.BannerSlot)
+            {
+                continue;
+            }
+            if (def.HasPieces)
+            {
+                if (_catalogue is not null)
+                {
+                    _draw.DrawAccessoryPieces(dl, textures, _catalogue.AccessoryImagePath(def), def,
+                        bottomCentre, size, pose, behind: true, alpha, _parts, _hands);
+                }
+                continue;
+            }
+            if (earsFront && IsEarModel(def))
             {
                 continue;
             }
@@ -1324,7 +1338,16 @@ public sealed class PetRuntime
         {
             foreach (var def in _wornFront)
             {
-                if (def.HasWrapBack)
+                if (def.HasPieces)
+                {
+                    if ((props || def.Slot is not (AccessoryDef.NookSlot or AccessoryDef.BannerSlot))
+                        && !(_armsStowLeft > 0f && def.Slot == AccessoryDef.ArmsSlot))
+                    {
+                        _draw.DrawAccessoryPieces(dl, textures, _catalogue.AccessoryImagePath(def), def,
+                            bottomCentre, size, pose, behind: true, alpha, _parts, _hands);
+                    }
+                }
+                else if (def.HasWrapBack)
                 {
                     _draw.DrawAccessory(dl, textures, _catalogue.AccessoryBackPath(def), def,
                         bottomCentre, size, pose, alpha);
@@ -1380,6 +1403,27 @@ public sealed class PetRuntime
             _draw.Draw(dl, textures, bottomCentre, size, pose.CellIndex, tints, pose.Scale, pose.Offset,
                 null, pose.FlipX);
         }
+        if (earsFront && _palette is { } earPalette)
+        {
+            foreach (var def in _wornBehind)
+            {
+                if (IsEarModel(def))
+                {
+                    _draw.DrawPart(dl, def, bottomCentre, size, pose, earPalette, _parts, _wornStrands);
+                }
+            }
+        }
+        if (_catalogue is not null)
+        {
+            foreach (var def in _wornBehind)
+            {
+                if (def.HasPieces && (props || def.Slot is not (AccessoryDef.NookSlot or AccessoryDef.BannerSlot)))
+                {
+                    _draw.DrawAccessoryPieces(dl, textures, _catalogue.AccessoryImagePath(def), def,
+                        bottomCentre, size, pose, behind: false, alpha, _parts, _hands);
+                }
+            }
+        }
         _draw.DrawMouth(dl, bottomCentre, size, pose, _mouth.Current, fullTints.Body, alpha);
 
         // The front-of-body limbs, after the face, with the blend that answers the overlap.
@@ -1402,6 +1446,12 @@ public sealed class PetRuntime
             {
                 continue;
             }
+            if (def.HasPieces)
+            {
+                _draw.DrawAccessoryPieces(dl, textures, _catalogue.AccessoryImagePath(def), def,
+                    bottomCentre, size, pose, behind: false, alpha, _parts, _hands);
+                continue;
+            }
             if (def.Fx == "kite")
             {
                 _draw.DrawFlown(dl, textures, _catalogue.AccessoryImagePath(def), def,
@@ -1414,6 +1464,9 @@ public sealed class PetRuntime
 
         _fx.Draw(dl, bottomCentre, size, behind: false);
     }
+
+    private static bool IsEarModel(AccessoryDef def) =>
+        !def.HasPieces && def.Slot == AccessoryDef.EarsSlot && def.Ears != null;
 
     /// <summary>Where a worn strand pair is sown this frame, in cell pixels with the hop folded in, so the
     /// rig sees the body's whole motion. Null when nothing worn declares strands, which lets it relax.</summary>
@@ -1542,6 +1595,74 @@ public sealed class PetRuntime
             // The shell's fit resizes a drawn part, so the room it reserves has to shrink with it
             // or a fitted shell keeps paying for the model's authored size.
             var (partFit, partOffset, _) = manifest.FitFor(def.Slot, def.Name);
+            if (def.HasPieces)
+            {
+                var (_, _, partRotation) = manifest.FitFor(def.Slot, def.Name);
+                var itemScale = manifest.SlotScaleFor(def.Slot) * partFit;
+                foreach (var piece in def.Pieces)
+                {
+                    if (!piece.IsValid(def.AtlasSize)
+                        || !manifest.Anchors.TryGetValue(piece.Anchor, out var pieceCells))
+                    {
+                        continue;
+                    }
+                    var correction = partOffset;
+                    if (piece.Motion == "ear")
+                    {
+                        correction.X *= piece.Anchor == "earL" ? -1f : 1f;
+                    }
+                    var mirrorSide = def.Mirror ? -1f : 1f;
+                    var offset = correction + (new Vector2(piece.OffsetPoint.X * mirrorSide, piece.OffsetPoint.Y) * partFit);
+                    var origin = piece.LogicalOrigin;
+                    var angle = ((piece.Rotation * mirrorSide) + partRotation) * (MathF.PI / 180f);
+                    var sin = MathF.Sin(angle);
+                    var cos = MathF.Cos(angle);
+                    var minCorner = new Vector2(float.MaxValue);
+                    var maxCorner = new Vector2(float.MinValue);
+                    var radius = 0f;
+                    for (var corner = 0; corner < 4; corner++)
+                    {
+                        var point = new Vector2((corner is 1 or 2) ? piece.Width : 0f,
+                            corner >= 2 ? piece.Height : 0f) - origin;
+                        if (def.Mirror)
+                        {
+                            point.X = -point.X;
+                        }
+                        point *= itemScale;
+                        radius = MathF.Max(radius, point.Length());
+                        var rotated = new Vector2((point.X * cos) - (point.Y * sin),
+                            (point.X * sin) + (point.Y * cos));
+                        minCorner = Vector2.Min(minCorner, rotated);
+                        maxCorner = Vector2.Max(maxCorner, rotated);
+                    }
+                    if (piece.Motion is "ear" or "tail" || piece.Anchor is "handL" or "handR")
+                    {
+                        // A disc holds every motion angle, including an ear perk and a held item's
+                        // hand translation. The bounds must keep the item when the creature flips.
+                        radius = (radius * (piece.Motion == "ear" ? 1.2f : 1f))
+                            + (piece.Anchor is "handL" or "handR" ? 64f : 0f);
+                        minCorner = new Vector2(-radius);
+                        maxCorner = new Vector2(radius);
+                    }
+                    foreach (var cell in pieceCells)
+                    {
+                        if (cell.Length < 2)
+                        {
+                            continue;
+                        }
+                        var anchor = new Vector2(cell[0], cell[1]) / manifest.Cell + (offset / 256f);
+                        var min = anchor + (minCorner / 256f);
+                        var max = anchor + (maxCorner / 256f);
+                        var widenedMinX = ((min.X - 0.5f) * BoopWiden) + 0.5f;
+                        var widenedMaxX = ((max.X - 0.5f) * BoopWiden) + 0.5f;
+                        left = MathF.Max(left, -widenedMinX);
+                        right = MathF.Max(right, widenedMaxX - 1f);
+                        up = MathF.Max(up, -(((min.Y - 1f) * 1.2f) + 1f));
+                        down = MathF.Max(down, (max.Y - 1f) * 1.2f);
+                    }
+                }
+                return;
+            }
             if (def.Tail is { } tailDef)
             {
                 // Length plus a girth's worth of fur, swept anywhere the stack can point it.
@@ -1595,7 +1716,12 @@ public sealed class PetRuntime
                 }
                 local += partOffset * (manifest.Cell / 256f);
                 var anchor = local / manifest.Cell;
-                var origin = def.OriginPoint * scale * reach;
+                var artOrigin = def.OriginPoint;
+                if (def.Mirror)
+                {
+                    artOrigin.X = def.Width - artOrigin.X;
+                }
+                var origin = artOrigin * scale * reach;
                 var min = anchor - new Vector2(origin.X, origin.Y);
                 var max = min + (new Vector2(def.Width, def.Height) * scale * reach);
                 // A flown item's simulated lines sweep past the picture; the manifest says by

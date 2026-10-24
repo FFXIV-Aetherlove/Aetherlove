@@ -28,6 +28,8 @@ public static class PetState
         "lanternv1", "smoulderv1",
         "pennantv1", "grumblev1",
         "mufflev1", "chimev1",
+        "glintv1", "creasev1", "blazev1", "jitterv1", "driftv1",
+        "nuzzlev1", "rifflev1", "ochrev1", "liltv1", "kindlev1", "fizzv1", "glistenv1",
     };
 
     /// <summary>An adult's folder for a worn shell ref ("shell-jellyv1"), the trueform for none

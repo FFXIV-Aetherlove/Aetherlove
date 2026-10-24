@@ -72,6 +72,15 @@ public sealed class OsSettingsConfig
     /// the settings toggle; it only stops the offer from nagging twice.</summary>
     public bool TranslationOfferSeen { get; set; }
 
+    /// <summary>The GIF opt-in. False until the user accepts the consent explainer: every GIF is loaded straight
+    /// from Klipy, a third party that then sees the player's IP address, so it is never on by default. Turning it
+    /// off in settings hides every GIF behind a tap-to-load card again.</summary>
+    public bool GifsEnabled { get; set; }
+
+    /// <summary>Whether the GIF opt-in has been put in front of the user once: the OS onboarding step for fresh
+    /// phones, the one-time update offer for phones that predate the feature.</summary>
+    public bool GifsOfferSeen { get; set; }
+
     /// <summary>Hide AetherLove during cutscenes (Dalamud's default). Unset to keep it drawing through them.</summary>
     public bool HideDuringCutscenes { get; set; } = true;
 

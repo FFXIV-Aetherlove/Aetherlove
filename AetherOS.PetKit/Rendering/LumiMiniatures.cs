@@ -12,13 +12,13 @@ public sealed class LumiMiniatures
 
     public static ReadOnlySpan<int> FormsFor(string? element) => element switch
     {
-        "water" => [1, 3, 2],
-        "earth" => [5, 4],
-        "wind" => [6, 8],
-        "fire" => [7, 14],
-        "lightning" => [9, 13],
-        "ice" => [12, 11],
-        _ => [10],
+        "water" => [1, 3, 2, 21],
+        "earth" => [5, 4, 15, 22],
+        "wind" => [6, 8, 16, 23],
+        "fire" => [7, 14, 17, 24],
+        "lightning" => [9, 13, 18, 25],
+        "ice" => [12, 11, 19, 26],
+        _ => [10, 20],
     };
 
     public void Draw(ImDrawListPtr dl, string? element, Vector4 mapColor, Vector2 feet,
@@ -120,7 +120,7 @@ public sealed class LumiMiniatures
 
     private static LineShell.Channels[] BuildRest()
     {
-        var rest = new LineShell.Channels[15];
+        var rest = new LineShell.Channels[27];
         for (var shell = 1; shell < rest.Length; shell++) rest[shell] = LineArtDispatch.PoseAt(shell, 0, 0, 0, 0, 0f);
         return rest;
     }

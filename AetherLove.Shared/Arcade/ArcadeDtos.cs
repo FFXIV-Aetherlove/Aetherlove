@@ -12,7 +12,9 @@ namespace AetherLove.Shared.Arcade;
 /// reached (+ Metric2 = perfect landings), CrystalCatch crystals caught (+ Metric2 = best combo),
 /// HillRoll metres travelled (+ Metric2 = crystals collected), StackerModern lines cleared,
 /// LumiLink level reached (+ Metric2 = deepest cascade), Gyre highest stage reached
-/// (+ Metric2 = deepest cascade).</summary>
+/// (+ Metric2 = deepest cascade), AetherPop round reached (+ Metric2 = biggest single drop),
+/// Booper stage reached (+ Metric2 = biggest group popped), Plummet metres fallen
+/// (+ Metric2 = longest whoosh chain).</summary>
 [MessagePackObject(keyAsPropertyName: true)]
 public sealed record ArcadeScoreSubmissionDto(
     ArcadeGame Game,

@@ -19,11 +19,11 @@ internal static class OnboardingPt
         ["onboarding.header_all_set"] = "Pronto!",
         ["onboarding.header_default"] = "AetherLove",
 
-        ["onboarding.back"] = "← Voltar",
+        ["onboarding.back"] = "Voltar",
         ["onboarding.saving"] = "Gravando…",
-        ["onboarding.start_swiping"] = "Começar a Deslizar →",
-        ["onboarding.finish"] = "Concluir →",
-        ["onboarding.retry"] = "Tentar de novo →",
+        ["onboarding.start_swiping"] = "Começar a Deslizar",
+        ["onboarding.finish"] = "Concluir",
+        ["onboarding.retry"] = "Tentar de novo",
         ["onboarding.next"] = "Avançar",
         ["onboarding.could_not_assemble"] = "Não foi possível carregar {0}: {1}",
         ["onboarding.select_photo"] = "Selecionar Foto",
@@ -37,7 +37,7 @@ internal static class OnboardingPt
         ["onboarding.how1_title"] = "Criar Perfil",
         ["onboarding.how1_body"] = "Conta sobre o teu personagem: a raça, servidor, idiomas e o que procuras. Adiciona uma foto de perfil. E o teu cartão de visitas está pronto.",
         ["onboarding.how2_title"] = "Explore o Deck",
-        ["onboarding.how2_body"] = "Toda vez que abres o deck, vês um compilado de cartões de perfil. Desliza para a direita (ou toqua em ♥) para demonstrar interesse. Desliza para a esquerda (ou toqua em X) para passar.",
+        ["onboarding.how2_body"] = "Toda vez que abres o deck, vês um compilado de cartões de perfil. Desliza para a direita (ou toca no coração) para demonstrar interesse. Desliza para a esquerda (ou toca em X) para passar.",
         ["onboarding.how3_title"] = "Define as Tuas Preferências",
         ["onboarding.how3_body"] = "Escolhe a raca, região, idiomas e interesses que gostaria de encontrar em um match. Quanto mais específico fores, melhores serão os matches que aparecerão.",
         ["onboarding.how4_title"] = "Match!",
@@ -307,10 +307,10 @@ internal static class OnboardingPt
         ["onboarding.finished_verification_body"] = "O perfil será revisado pela nossa equipe de moderação dentro de 24 horas. Durante esse período, o perfil fica totalmente ativo: podes explorar, dar match e conversar imediatamente.",
         ["onboarding.finished_verification_note"] = "Só te vamos contactar se houver algum problema com o perfil ou imagens.",
         ["onboarding.finished_swiping_heading"] = "Começa a Deslizar",
-        ["onboarding.finished_swiping_body"] = "Vai até ao Deck para explorar perfis. Toca em ♥ para alguém que te interessa. Quando essa pessoa tocar em ♥ de volta, é um Match! Uma conversa privada abre automaticamente.",
+        ["onboarding.finished_swiping_body"] = "Vai até ao Deck para explorar perfis. Toca no coração de alguém que te interessa. Quando essa pessoa tocar no coração de volta, é um Match! Uma conversa privada abre automaticamente.",
         ["onboarding.finished_rejected_heading"] = "Se uma Imagem For Rejeitada",
         ["onboarding.finished_rejected_body"] = "Se alguma das suas imagens violar nossas diretrizes durante a revisão, vais receber uma notificação. A imagem será removida e pediremos que a substitua. O perfil continua ativo nesse meio-tempo.",
-        ["onboarding.finished_good_luck"] = "Boa sorte! O AetherLove acredita em ti! ♥",
+        ["onboarding.finished_good_luck"] = "Boa sorte! O AetherLove acredita em ti!",
 
         // Step 10 - Preferences
         ["onboarding.prefs_intro"] = "Deixa o AetherLove personalizado: escolhe um tema de cores e um tamanho de telefone. Podes mudar ambos a qualquer momento nas Configurações.",
@@ -359,5 +359,8 @@ internal static class OnboardingPt
         ["onboarding.hero_done_sub"] = "Seu perfil está pronto. Hora de começar a deslizar.",
         ["onboarding.opt_section_favourites"] = "Favoritos de FFXIV",
         ["onboarding.opt_section_availability"] = "Quando você costuma estar online",
+
+        // added after update 2.8.0.0
+        ["onboarding.opt_fav_book"] = "Livro Favorito",
     };
 }

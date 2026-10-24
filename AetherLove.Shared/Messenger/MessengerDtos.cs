@@ -112,7 +112,8 @@ public sealed record MessengerMessageDto(
     MessengerReactionsDto[]? Reactions = null,
     DateTimeOffset? PinnedAtUtc = null,
     MessengerImageDto? Image = null,
-    DateTimeOffset? DeletedAtUtc = null);
+    DateTimeOffset? DeletedAtUtc = null,
+    Gifs.GifRefDto? Gif = null);
 
 /// <summary>A plaintext (moderated, NOT E2E) image attachment on a message. The bytes live server-side and
 /// are fetched by <see cref="ImageId"/>; the server deletes the blob after <see cref="ExpiresAtUtc"/>.</summary>
@@ -193,6 +194,16 @@ public sealed record SendMessengerImageRequest(
     // Sender-chosen lifetime in hours (see SupporterLimits.ImageTtlHourOptions); the server clamps it to the
     // sender's tier cap. Defaults to the free cap.
     int ExpiryHours = 72);
+
+/// <summary>Sends a Klipy GIF by reference. The message body is empty; the server checks the URL against
+/// <see cref="Gifs.GifRules"/> before storing it.</summary>
+[MessagePackObject(keyAsPropertyName: true)]
+public sealed record SendMessengerGifRequest(
+    Guid ChatId,
+    MessengerChatKind Kind,
+    int KeyEpoch,
+    Gifs.GifRefDto Gif,
+    Guid? ReplyToMessageId = null);
 
 /// <summary>Concurrent image-storage snapshot for the "Data limits" screen: current usage vs the account cap,
 /// plus the caller's stored images sorted by expiry (each frees its bytes when it expires or is deleted).</summary>

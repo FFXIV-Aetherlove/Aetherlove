@@ -134,6 +134,16 @@ public static class AppStrings
         // added after update 2.2.1
         ["os.market_menu_ctx_hide"] = "Hide right-click menu item",
         ["os.market_menu_ctx_show"] = "Show right-click menu item",
+
+        // added after update 2.8.0
+        ["os.market_copied"] = "Item name copied",
+        ["os.market_pick_dc"] = "Pick a data center",
+        ["os.market_pick_world"] = "Pick a world",
+        ["os.market_scope_all"] = "All",
+        ["os.market_pick_region_dcs"] = "Pick the data centers to include",
+        ["os.market_region_include"] = "Include these data centers",
+        ["os.market_region_all"] = "Show all data centers",
+        ["os.market_region_reachable"] = "Only data centers I can travel to",
     };
 
     private static readonly IReadOnlyDictionary<string, string> De = new Dictionary<string, string>
@@ -265,6 +275,16 @@ public static class AppStrings
         // added after update 2.2.1
         ["os.market_menu_ctx_hide"] = "Rechtsklick-Menüeintrag ausblenden",
         ["os.market_menu_ctx_show"] = "Rechtsklick-Menüeintrag anzeigen",
+
+        // added after update 2.8.0
+        ["os.market_copied"] = "Itemname kopiert",
+        ["os.market_pick_dc"] = "Datenzentrum wählen",
+        ["os.market_pick_world"] = "Welt wählen",
+        ["os.market_scope_all"] = "Alle",
+        ["os.market_pick_region_dcs"] = "Datenzentren auswählen",
+        ["os.market_region_include"] = "Diese Datenzentren einbeziehen",
+        ["os.market_region_all"] = "Alle Datenzentren zeigen",
+        ["os.market_region_reachable"] = "Nur Datenzentren, die ich bereisen kann",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Es = new Dictionary<string, string>
@@ -396,6 +416,16 @@ public static class AppStrings
         // added after update 2.2.1
         ["os.market_menu_ctx_hide"] = "Ocultar opción del clic derecho",
         ["os.market_menu_ctx_show"] = "Mostrar opción del clic derecho",
+
+        // added after update 2.8.0
+        ["os.market_copied"] = "Nombre del objeto copiado",
+        ["os.market_pick_dc"] = "Elegir un centro de datos",
+        ["os.market_pick_world"] = "Elegir un mundo",
+        ["os.market_scope_all"] = "Todos",
+        ["os.market_pick_region_dcs"] = "Elegir los centros de datos",
+        ["os.market_region_include"] = "Incluir estos centros de datos",
+        ["os.market_region_all"] = "Mostrar todos los centros de datos",
+        ["os.market_region_reachable"] = "Solo centros de datos a los que puedo viajar",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Fr = new Dictionary<string, string>
@@ -527,6 +557,16 @@ public static class AppStrings
         // added after update 2.2.1
         ["os.market_menu_ctx_hide"] = "Masquer l'option du clic droit",
         ["os.market_menu_ctx_show"] = "Afficher l'option du clic droit",
+
+        // added after update 2.8.0
+        ["os.market_copied"] = "Nom de l'objet copié",
+        ["os.market_pick_dc"] = "Choisir un centre de données",
+        ["os.market_pick_world"] = "Choisir un monde",
+        ["os.market_scope_all"] = "Tous",
+        ["os.market_pick_region_dcs"] = "Choisir les centres de données",
+        ["os.market_region_include"] = "Inclure ces centres de données",
+        ["os.market_region_all"] = "Afficher tous les centres de données",
+        ["os.market_region_reachable"] = "Seulement les centres où je peux voyager",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Pt = new Dictionary<string, string>
@@ -658,6 +698,16 @@ public static class AppStrings
         // added after update 2.2.1
         ["os.market_menu_ctx_hide"] = "Ocultar item do clique direito",
         ["os.market_menu_ctx_show"] = "Mostrar item do clique direito",
+
+        // added after update 2.8.0
+        ["os.market_copied"] = "Nome do item copiado",
+        ["os.market_pick_dc"] = "Escolher um centro de dados",
+        ["os.market_pick_world"] = "Escolher um mundo",
+        ["os.market_scope_all"] = "Todos",
+        ["os.market_pick_region_dcs"] = "Escolher os centros de dados",
+        ["os.market_region_include"] = "Incluir estes centros de dados",
+        ["os.market_region_all"] = "Mostrar todos os centros de dados",
+        ["os.market_region_reachable"] = "Só centros de dados para onde posso viajar",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Ru = new Dictionary<string, string>
@@ -789,6 +839,16 @@ public static class AppStrings
         // added after update 2.2.1
         ["os.market_menu_ctx_hide"] = "Скрыть пункт контекстного меню",
         ["os.market_menu_ctx_show"] = "Показать пункт контекстного меню",
+
+        // added after update 2.8.0
+        ["os.market_copied"] = "Название предмета скопировано",
+        ["os.market_pick_dc"] = "Выбрать дата-центр",
+        ["os.market_pick_world"] = "Выбрать мир",
+        ["os.market_scope_all"] = "Все",
+        ["os.market_pick_region_dcs"] = "Выбрать дата-центры",
+        ["os.market_region_include"] = "Учитывать эти дата-центры",
+        ["os.market_region_all"] = "Показать все дата-центры",
+        ["os.market_region_reachable"] = "Только дата-центры, куда можно попасть",
     };
 
     public static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Packs =

@@ -19,11 +19,11 @@ internal static class OnboardingEn
         ["onboarding.header_all_set"] = "You're All Set!",
         ["onboarding.header_default"] = "AetherLove",
 
-        ["onboarding.back"] = "← Back",
+        ["onboarding.back"] = "Back",
         ["onboarding.saving"] = "Saving…",
-        ["onboarding.start_swiping"] = "Start Swiping →",
-        ["onboarding.finish"] = "Finish →",
-        ["onboarding.retry"] = "Retry →",
+        ["onboarding.start_swiping"] = "Start Swiping",
+        ["onboarding.finish"] = "Finish",
+        ["onboarding.retry"] = "Retry",
         ["onboarding.next"] = "Next",
         ["onboarding.could_not_assemble"] = "Could not assemble {0}: {1}",
         ["onboarding.select_photo"] = "Select Photo",
@@ -37,7 +37,7 @@ internal static class OnboardingEn
         ["onboarding.how1_title"] = "Build Your Profile",
         ["onboarding.how1_body"] = "Tell us about your character: your race, server, languages, and what you're looking for. Upload a portrait photo. This is your calling card.",
         ["onboarding.how2_title"] = "Browse the Deck",
-        ["onboarding.how2_body"] = "Every time you open the deck you'll see a stack of profile cards. Swipe right (or tap ♥) to express interest. Swipe left (or tap X) to pass.",
+        ["onboarding.how2_body"] = "Every time you open the deck you'll see a stack of profile cards. Swipe right (or tap the heart) to express interest. Swipe left (or tap X) to pass.",
         ["onboarding.how3_title"] = "Set Your Preferences",
         ["onboarding.how3_body"] = "Choose the race, region, languages, and interests you'd like to find in a match. The more specific you are, the better the matches you'll be shown.",
         ["onboarding.how4_title"] = "Match!",
@@ -307,10 +307,10 @@ internal static class OnboardingEn
         ["onboarding.finished_verification_body"] = "Your profile will be reviewed by our moderation team within 24 hours. During this time your profile is fully active: you can browse, match, and chat right away.",
         ["onboarding.finished_verification_note"] = "We will only reach out if there is an issue with your profile or images.",
         ["onboarding.finished_swiping_heading"] = "Start Swiping",
-        ["onboarding.finished_swiping_body"] = "Head to the Deck to browse profiles. Tap ♥ on someone you're interested in. When they tap ♥ back, it's a Match! A private chat opens automatically.",
+        ["onboarding.finished_swiping_body"] = "Head to the Deck to browse profiles. Tap the heart on someone you're interested in. When they tap the heart back, it's a Match! A private chat opens automatically.",
         ["onboarding.finished_rejected_heading"] = "If an Image Is Rejected",
         ["onboarding.finished_rejected_body"] = "If any of your images violate our guidelines during review, you'll receive a notification. The image will be removed and you'll be asked to replace it. Your profile remains active in the meantime.",
-        ["onboarding.finished_good_luck"] = "Good luck out there. AetherLove is rooting for you! ♥",
+        ["onboarding.finished_good_luck"] = "Good luck out there. AetherLove is rooting for you!",
 
         // Step 10 - Preferences
         ["onboarding.prefs_intro"] = "Make AetherLove yours: pick a colour theme and a phone size. You can change both any time in Settings.",
@@ -359,5 +359,8 @@ internal static class OnboardingEn
         ["onboarding.hero_done_sub"] = "Your profile is ready. Time to start swiping.",
         ["onboarding.opt_section_favourites"] = "FFXIV favourites",
         ["onboarding.opt_section_availability"] = "When you're around",
+
+        // added after update 2.8.0.0
+        ["onboarding.opt_fav_book"] = "Favourite Book",
     };
 }

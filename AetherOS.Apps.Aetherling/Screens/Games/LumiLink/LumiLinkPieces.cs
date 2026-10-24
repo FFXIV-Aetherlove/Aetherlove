@@ -8,15 +8,20 @@ using Dalamud.Bindings.ImGui;
 namespace AetherOS.Apps.Aetherling.Screens.Games.LumiLink;
 
 /// <summary>How a tile looks in each theme, shared by the board and the explainer so the tutorial's
-/// pieces are the game's pieces. Three themes, all baked to PNG under `games/lumilink/` in the six
-/// candy primaries: the element crystals pulled to their kind's hue; Lumis from the adult sheet; the
-/// summer wardrobe recoloured per kind (`summer_<kind>.png`, baked from the worn art and pulled to
-/// the kind's hue; the worn items themselves are untouched). The crystals carry a faint square rim in their own colour, the summer pieces
-/// the same rim over a light wash; the Lumis stand bare. Art is always drawn at
-/// its own aspect inside the square, never stretched to it.</summary>
+/// pieces are the game's pieces. Four themes use the same six kind slots: element crystals; Lumis from
+/// the adult sheet; the summer wardrobe recoloured per kind; and elemental relics whose outer silhouettes
+/// stay readable without colour. The crystals carry a faint square rim in their own colour,
+/// the summer pieces the same rim over a light wash, while Lumis and relics stand bare. Art is always
+/// drawn at its own aspect inside the square, never stretched to it.</summary>
 internal static class LumiLinkPieces
 {
-    public const int Themes = 3;
+    public const int Themes = 4;
+
+    /// <summary>The tiles setting's value for no fixed theme: a random one per run and a different random
+    /// one at every level.</summary>
+    public const int RandomTiles = -1;
+
+    private const int RelicTheme = 3;
 
     public static readonly string[] Elements = ["fire", "water", "ice", "wind", "lightning", "earth"];
 
@@ -42,7 +47,7 @@ internal static class LumiLinkPieces
         var tint = Look.U32(new Vector4(1f, 1f, 1f, alpha));
         var colour = KindColours[kind];
 
-        if (theme != 1)
+        if (theme is 0 or 2)
         {
             // A whisper of the kind's colour around the square: a rim for crystals, a rim with a faint
             // wash for the summer finds, so a wedge or a pail reads against any neighbour.
@@ -59,7 +64,8 @@ internal static class LumiLinkPieces
         {
             0 => Path.Combine(assetRoot, "games", "lumilink", $"crystal_{kind}.png"),
             1 => Path.Combine(assetRoot, "games", "lumilink", $"lumi_{kind}.png"),
-            _ => Path.Combine(assetRoot, "games", "lumilink", $"summer_{kind}.png"),
+            2 => Path.Combine(assetRoot, "games", "lumilink", $"summer_{kind}.png"),
+            _ => Path.Combine(assetRoot, "games", "lumilink", $"relic_{kind}.png"),
         };
         var tex = ctx.Capabilities.Textures.Get(path);
         if (tex is { } handle)
@@ -70,7 +76,7 @@ internal static class LumiLinkPieces
                 : half;
             if (theme != 0)
             {
-                fit *= 0.88f;
+                fit *= theme == RelicTheme ? 1f : 0.88f;
                 AddImageRotated(dl, handle, centre + new Vector2(1.5f, 2.5f), fit, tilt,
                     Look.U32(new Vector4(0f, 0f, 0f, 0.45f * alpha)));
             }

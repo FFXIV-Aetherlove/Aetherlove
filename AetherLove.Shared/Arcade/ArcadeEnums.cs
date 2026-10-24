@@ -31,6 +31,12 @@ public enum ArcadeGame : short
 
     /// <summary>The bubble shooter, a companion game.</summary>
     AetherPop = 17,
+
+    /// <summary>The tap-to-pop game on one tightening board, a companion game.</summary>
+    Booper = 18,
+
+    /// <summary>The endless fall down one shaft, a companion game.</summary>
+    Plummet = 19,
 }
 
 /// <summary>Which leaderboard window to fetch.</summary>

@@ -64,4 +64,5 @@ public sealed record ProfileDetailDto(
     // Holiday mode: the away banner between the photos and the about section.
     bool HolidayMode = false,
     string HolidayMessage = "",
-    string? FrameRef = null);
+    string? FrameRef = null,
+    string FavoriteBook = "");

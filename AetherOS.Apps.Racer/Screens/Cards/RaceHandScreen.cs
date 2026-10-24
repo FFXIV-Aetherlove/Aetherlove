@@ -13,19 +13,30 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace AetherOS.Apps.Racer.Screens.Cards;
 
-/// <summary>The race cards, chosen right before a solo race or a cup: a short explanation naming the player's Lumi,
-/// one Gold slot and two Silver slots filled from the saved hand, and the button that saves the hand and then starts
-/// the race or enters the cup. Tapping a slot opens the card picker over the page, and a picker tile's Info opens a
+/// <summary>The race cards, chosen right before a solo race, a cup, or a party race: a short explanation naming the
+/// player's Lumi, one Gold slot and two Silver slots filled from the saved hand, and the button that saves the hand
+/// and then starts the race, enters the cup, opens the party's gathering or joins it. A party hand is read by the
+/// server when the host begins. Tapping a slot opens the card picker over the page, and a picker tile's Info opens a
 /// small card popup over the picker, so the player never leaves the page. Hub replies park in fields and are
 /// drained at the top of <see cref="Draw"/>.
-/// <para>With cards switched off on the server there is nothing to choose, so the screen goes straight on to the
-/// race or the cup the moment it learns that.</para></summary>
+/// <para>With cards switched off on the server there is nothing to choose, so the screen goes straight on the
+/// moment it learns that.</para></summary>
 internal sealed class RaceHandScreen(
     IRacerHost host,
     IAppStorage storage,
     Action<LumiRaceStartResultDto> openRace,
-    Action enterCup)
+    Action enterCup,
+    Action partyReady)
 {
+    /// <summary>What the hand screen's button does once the hand is saved.</summary>
+    public enum Purpose
+    {
+        Solo,
+        Cup,
+        PartyStart,
+        PartyJoin,
+    }
+
     private const int NoSlot = -1;
     private const int NoAnchor = -1;
     private const string PickerPerRowKey = "racer.pickerCardsPerRow";
@@ -60,8 +71,10 @@ internal sealed class RaceHandScreen(
     private string? _loadError;
     private Dictionary<string, OwnedCard> _owned = new(StringComparer.Ordinal);
     private LumiRaceOfferDto? _offer;
-    private bool _forCup;
+    private Guid _partyRunId;
+    private Purpose _purpose;
     private bool _busy;
+    private bool _pendingPartyReady;
     private bool _autoStarted;
     private Exception? _pendingSaveFault;
     private string? _pendingStartError;
@@ -80,22 +93,39 @@ internal sealed class RaceHandScreen(
     private string? _petName;
     private string? _pendingPetName;
 
-    /// <summary>Whether the screen was opened for the cup rather than a solo offer.</summary>
-    public bool ForCup => _forCup;
+    /// <summary>What the screen was opened for, which is also where Back returns to.</summary>
+    public Purpose OpenedFor => _purpose;
 
     public bool PickerOpen => _pickerSlot != NoSlot && _cards is not null;
 
     public void ShowSolo(LumiRaceOfferDto offer)
     {
         _offer = offer;
-        _forCup = false;
+        _purpose = Purpose.Solo;
         Reset();
     }
 
     public void ShowCup()
     {
         _offer = null;
-        _forCup = true;
+        _purpose = Purpose.Cup;
+        Reset();
+    }
+
+    /// <summary>The host's hand, picked before the party's gathering opens.</summary>
+    public void ShowPartyStart()
+    {
+        _offer = null;
+        _purpose = Purpose.PartyStart;
+        Reset();
+    }
+
+    /// <summary>A member's hand, picked before they join the host's gathering.</summary>
+    public void ShowPartyJoin(Guid runId)
+    {
+        _offer = null;
+        _partyRunId = runId;
+        _purpose = Purpose.PartyJoin;
         Reset();
     }
 
@@ -145,7 +175,10 @@ internal sealed class RaceHandScreen(
     {
         Drain(ctx);
         var avail = ImGui.GetContentRegionAvail();
-        using var body = ImRaii.Child("##raceHand", avail, false, ImGuiWindowFlags.NoBackground);
+        // The slot width follows the content width, so a scrollbar that came and went would resize the
+        // cards under it every frame.
+        using var body = ImRaii.Child("##raceHand", avail, false,
+            ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.AlwaysVerticalScrollbar);
         if (!body)
         {
             return;
@@ -188,7 +221,13 @@ internal sealed class RaceHandScreen(
         DrawSlots(ctx);
         DrawFault();
         ImGui.Dummy(new Vector2(1f, Px(SectionGap)));
-        var label = ctx.Localize(_forCup ? "os.racer_hand_enter_the_cup" : "os.racer_race_now");
+        var label = ctx.Localize(_purpose switch
+        {
+            Purpose.Cup => "os.racer_hand_enter_the_cup",
+            Purpose.PartyStart => "os.racer_party_start",
+            Purpose.PartyJoin => "os.racer_party_join",
+            _ => "os.racer_race_now",
+        });
         if (GrandstandFrame.ActionButton(ctx, host, "##handStart", label, !_busy && !PickerOpen))
         {
             Start();
@@ -251,6 +290,13 @@ internal sealed class RaceHandScreen(
             enterCup();
         }
 
+        if (_pendingPartyReady)
+        {
+            _pendingPartyReady = false;
+            _busy = false;
+            partyReady();
+        }
+
         if (_cards is { Enabled: false } && !_autoStarted)
         {
             _autoStarted = true;
@@ -269,8 +315,8 @@ internal sealed class RaceHandScreen(
         _hand[RaceCardHandRules.GoldSlot + 2] = ids.Silver2;
     }
 
-    /// <summary>Saves the hand, then starts the race or enters the cup. A refused save stops there and says why;
-    /// with cards switched off nothing is saved.</summary>
+    /// <summary>Saves the hand, then starts the race, enters the cup, or opens or joins the party's gathering. A
+    /// refused save stops there and says why; with cards switched off nothing is saved.</summary>
     private void Start()
     {
         if (_busy)
@@ -283,7 +329,8 @@ internal sealed class RaceHandScreen(
         var save = _cards is { Enabled: true };
         var dto = new LumiRaceCardHandDto(_hand[0], [_hand[1], _hand[2]], DateTimeOffset.UtcNow);
         var offer = _offer;
-        var forCup = _forCup;
+        var purpose = _purpose;
+        var runId = _partyRunId;
         _ = Task.Run(async () =>
         {
             if (save)
@@ -299,7 +346,7 @@ internal sealed class RaceHandScreen(
                 }
             }
 
-            if (forCup)
+            if (purpose == Purpose.Cup)
             {
                 _pendingEnterCup = true;
                 return;
@@ -307,7 +354,20 @@ internal sealed class RaceHandScreen(
 
             try
             {
-                _pendingStart = await host.StartRaceAsync(offer!.Difficulty, offer.CourseKey).ConfigureAwait(false);
+                switch (purpose)
+                {
+                    case Purpose.PartyStart:
+                        await host.StartPartyGatherAsync().ConfigureAwait(false);
+                        _pendingPartyReady = true;
+                        break;
+                    case Purpose.PartyJoin:
+                        await host.JoinPartyRunAsync(runId).ConfigureAwait(false);
+                        _pendingPartyReady = true;
+                        break;
+                    default:
+                        _pendingStart = await host.StartRaceAsync(offer!.Difficulty, offer.CourseKey).ConfigureAwait(false);
+                        break;
+                }
             }
             catch (Exception ex)
             {

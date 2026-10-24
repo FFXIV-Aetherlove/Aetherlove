@@ -37,6 +37,15 @@ internal sealed class SoftLeaderboardPanel(IArcadeScores scores)
         _boards.Remove((game, ArcadeBoard.AllTime));
     }
 
+    /// <summary>The caller's own score on this week's board, or null until an answer lands. It fetches on
+    /// the panel's own terms, so the shelf and the board share one request and one 60 second memo.</summary>
+    public int? MyWeekly(ArcadeGame game)
+    {
+        var state = Board(game, ArcadeBoard.Weekly);
+        EnsureFetched(game, ArcadeBoard.Weekly, state);
+        return state.Data?.MyScore;
+    }
+
     public void Draw(OsAppContext ctx, ImDrawListPtr dl, Vector2 origin, Vector2 size, ArcadeGame game)
     {
         var pad = ctx.Px(14f);

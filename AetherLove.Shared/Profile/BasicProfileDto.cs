@@ -31,4 +31,5 @@ public sealed record BasicProfileDto(
     string FavoriteFFCharacter,
     int WeekdayHoursMask,
     int WeekendHoursMask,
-    SyncTool SyncTool);
+    SyncTool SyncTool,
+    string FavoriteBook = "");

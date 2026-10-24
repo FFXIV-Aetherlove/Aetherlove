@@ -28,6 +28,18 @@ public static class LineArtDispatch
         ("chime", 12),
         ("grumble", 13),
         ("smoulder", 14),
+        ("glint", 15),
+        ("crease", 16),
+        ("blaze", 17),
+        ("jitter", 18),
+        ("drift", 19),
+        ("nuzzle", 20),
+        ("riffle", 21),
+        ("ochre", 22),
+        ("lilt", 23),
+        ("kindle", 24),
+        ("fizz", 25),
+        ("glisten", 26),
     ];
 
     /// <summary>Which drawn shell a skin key maps to, or 0 for one that is still a sheet.</summary>
@@ -59,6 +71,18 @@ public static class LineArtDispatch
         12 => ChimeLineArt.Stuff,
         13 => GrumbleLineArt.Stuff,
         14 => SmoulderLineArt.Stuff,
+        15 => GlintLineArt.Stuff,
+        16 => CreaseLineArt.Stuff,
+        17 => BlazeLineArt.Stuff,
+        18 => JitterLineArt.Stuff,
+        19 => DriftLineArt.Stuff,
+        20 => NuzzleLineArt.Stuff,
+        21 => RiffleLineArt.Stuff,
+        22 => OchreLineArt.Stuff,
+        23 => LiltLineArt.Stuff,
+        24 => KindleLineArt.Stuff,
+        25 => FizzLineArt.Stuff,
+        26 => GlistenLineArt.Stuff,
         _ => WispLineArt.Stuff,
     };
 
@@ -78,6 +102,18 @@ public static class LineArtDispatch
             12 => ChimeLineArt.PoseAt(prev, cell, next, after, phase),
             13 => GrumbleLineArt.PoseAt(prev, cell, next, after, phase),
             14 => SmoulderLineArt.PoseAt(prev, cell, next, after, phase),
+            15 => GlintLineArt.PoseAt(prev, cell, next, after, phase),
+            16 => CreaseLineArt.PoseAt(prev, cell, next, after, phase),
+            17 => BlazeLineArt.PoseAt(prev, cell, next, after, phase),
+            18 => JitterLineArt.PoseAt(prev, cell, next, after, phase),
+            19 => DriftLineArt.PoseAt(prev, cell, next, after, phase),
+            20 => NuzzleLineArt.PoseAt(prev, cell, next, after, phase),
+            21 => RiffleLineArt.PoseAt(prev, cell, next, after, phase),
+            22 => OchreLineArt.PoseAt(prev, cell, next, after, phase),
+            23 => LiltLineArt.PoseAt(prev, cell, next, after, phase),
+            24 => KindleLineArt.PoseAt(prev, cell, next, after, phase),
+            25 => FizzLineArt.PoseAt(prev, cell, next, after, phase),
+            26 => GlistenLineArt.PoseAt(prev, cell, next, after, phase),
             _ => WispLineArt.PoseAt(prev, cell, next, after, phase),
         };
 
@@ -100,6 +136,18 @@ public static class LineArtDispatch
             12 => ChimeLineArt.FaceAt(cell, next, phase),
             13 => GrumbleLineArt.FaceAt(cell, next, phase),
             14 => SmoulderLineArt.FaceAt(cell, next, phase),
+            15 => GlintLineArt.FaceAt(cell, next, phase),
+            16 => CreaseLineArt.FaceAt(cell, next, phase),
+            17 => BlazeLineArt.FaceAt(cell, next, phase),
+            18 => JitterLineArt.FaceAt(cell, next, phase),
+            19 => DriftLineArt.FaceAt(cell, next, phase),
+            20 => NuzzleLineArt.FaceAt(cell, next, phase),
+            21 => RiffleLineArt.FaceAt(cell, next, phase),
+            22 => OchreLineArt.FaceAt(cell, next, phase),
+            23 => LiltLineArt.FaceAt(cell, next, phase),
+            24 => KindleLineArt.FaceAt(cell, next, phase),
+            25 => FizzLineArt.FaceAt(cell, next, phase),
+            26 => GlistenLineArt.FaceAt(cell, next, phase),
             _ => WispLineArt.FaceAt(cell, next, phase),
         };
 
@@ -119,6 +167,18 @@ public static class LineArtDispatch
             12 => ChimeLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
             13 => GrumbleLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
             14 => SmoulderLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
+            15 => GlintLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
+            16 => CreaseLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
+            17 => BlazeLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
+            18 => JitterLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
+            19 => DriftLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
+            20 => NuzzleLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
+            21 => RiffleLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
+            22 => OchreLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
+            23 => LiltLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
+            24 => KindleLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
+            25 => FizzLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
+            26 => GlistenLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
             _ => WispLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
         };
 
@@ -143,6 +203,18 @@ public static class LineArtDispatch
             12 => ChimeLineArt.Pin(name, kind, rest, ch),
             13 => GrumbleLineArt.Pin(name, kind, rest, ch),
             14 => SmoulderLineArt.Pin(name, kind, rest, ch),
+            15 => GlintLineArt.Pin(name, kind, rest, ch),
+            16 => CreaseLineArt.Pin(name, kind, rest, ch),
+            17 => BlazeLineArt.Pin(name, kind, rest, ch),
+            18 => JitterLineArt.Pin(name, kind, rest, ch),
+            19 => DriftLineArt.Pin(name, kind, rest, ch),
+            20 => NuzzleLineArt.Pin(name, kind, rest, ch),
+            21 => RiffleLineArt.Pin(name, kind, rest, ch),
+            22 => OchreLineArt.Pin(name, kind, rest, ch),
+            23 => LiltLineArt.Pin(name, kind, rest, ch),
+            24 => KindleLineArt.Pin(name, kind, rest, ch),
+            25 => FizzLineArt.Pin(name, kind, rest, ch),
+            26 => GlistenLineArt.Pin(name, kind, rest, ch),
             _ => WispLineArt.Pin(name, kind, rest, ch),
         };
     }
@@ -204,6 +276,54 @@ public static class LineArtDispatch
                 break;
             case 14:
                 SmoulderLineArt.Draw(canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
+                    bodyCol, accentCol, eyeCol, ink, outer, flip);
+                break;
+            case 15:
+                GlintLineArt.Draw(canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
+                    bodyCol, accentCol, eyeCol, ink, outer, flip);
+                break;
+            case 16:
+                CreaseLineArt.Draw(canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
+                    bodyCol, accentCol, eyeCol, ink, outer, flip);
+                break;
+            case 17:
+                BlazeLineArt.Draw(canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
+                    bodyCol, accentCol, eyeCol, ink, outer, flip);
+                break;
+            case 18:
+                JitterLineArt.Draw(canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
+                    bodyCol, accentCol, eyeCol, ink, outer, flip);
+                break;
+            case 19:
+                DriftLineArt.Draw(canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
+                    bodyCol, accentCol, eyeCol, ink, outer, flip);
+                break;
+            case 20:
+                NuzzleLineArt.Draw(canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
+                    bodyCol, accentCol, eyeCol, ink, outer, flip);
+                break;
+            case 21:
+                RiffleLineArt.Draw(canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
+                    bodyCol, accentCol, eyeCol, ink, outer, flip);
+                break;
+            case 22:
+                OchreLineArt.Draw(canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
+                    bodyCol, accentCol, eyeCol, ink, outer, flip);
+                break;
+            case 23:
+                LiltLineArt.Draw(canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
+                    bodyCol, accentCol, eyeCol, ink, outer, flip);
+                break;
+            case 24:
+                KindleLineArt.Draw(canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
+                    bodyCol, accentCol, eyeCol, ink, outer, flip);
+                break;
+            case 25:
+                FizzLineArt.Draw(canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
+                    bodyCol, accentCol, eyeCol, ink, outer, flip);
+                break;
+            case 26:
+                GlistenLineArt.Draw(canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
                     bodyCol, accentCol, eyeCol, ink, outer, flip);
                 break;
             default:

@@ -162,7 +162,7 @@ public sealed class AetherlingDebugWindow : Window
         _ => new Vector4(0f, 0f, 0f, 0f),
     };
 
-    /// <summary>The drawn-shell folders under Media/unknown, beside the trueform's own folder.
+    /// <summary>The drawn-shell folders under Media/aetherling, beside the trueform's own folder.
     /// One row per shell that ships a manifest; the trueform is the null override.</summary>
     private static readonly (string Folder, string Name)[] Shells =
     [
@@ -179,6 +179,18 @@ public sealed class AetherlingDebugWindow : Window
         ("chimev1", "Chime"),
         ("grumblev1", "Grumble"),
         ("smoulderv1", "Smoulder"),
+        ("glintv1", "Glint"),
+        ("creasev1", "Crease"),
+        ("blazev1", "Blaze"),
+        ("jitterv1", "Jitter"),
+        ("driftv1", "Drift"),
+        ("nuzzlev1", "Nuzzle"),
+        ("rifflev1", "Riffle"),
+        ("ochrev1", "Ochre"),
+        ("liltv1", "Lilt"),
+        ("kindlev1", "Kindle"),
+        ("fizzv1", "Fizz"),
+        ("glistenv1", "Glisten"),
     ];
 
     private static void DrawShellOverride(AetherlingDto? core)

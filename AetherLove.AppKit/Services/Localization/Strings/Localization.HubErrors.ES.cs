@@ -214,5 +214,14 @@ internal static class HubErrorsEs
         // added after update 2.7.0 (move photos)
         ["huberror.main_photo_must_be_sfw"] = "La foto principal debe ser SFW.",
         ["huberror.photo_still_checking"] = "Todavía estamos revisando esta foto. Inténtalo de nuevo en un minuto.",
+        // added after update 2.7.2 (gifs)
+        ["huberror.gif_invalid"] = "Este GIF no se puede enviar. Elige otro.",
+        // added after update 2.7.2 (polls)
+        ["huberror.poll_not_found"] = "Esta encuesta ya no está disponible.",
+        ["huberror.poll_closed"] = "Esta encuesta está cerrada.",
+        ["huberror.poll_locked"] = "El equipo bloqueó esta encuesta.",
+        ["huberror.poll_invalid_picks"] = "Elige una respuesta válida.",
+        ["huberror.poll_comments_off"] = "Esta encuesta no acepta comentarios.",
+        ["huberror.poll_invalid"] = "Revisa tu encuesta. Necesita de 2 a 4 respuestas diferentes.",
     };
 }

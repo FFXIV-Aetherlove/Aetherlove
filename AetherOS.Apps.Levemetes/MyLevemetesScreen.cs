@@ -483,7 +483,10 @@ public sealed partial class MyLevemetesScreen
             }
         }
         _section = Section.Editor;
+        _editorSession++;
     }
+
+    private int _editorSession;
 
     private void DrawEditor()
     {
@@ -494,7 +497,8 @@ public sealed partial class MyLevemetesScreen
         var scrollViewportTL = ImGui.GetCursorScreenPos();
 
         PushScrollbarStyle();
-        using (var scroll = ImRaii.Child("##leveEditorScroll", ImGui.GetContentRegionAvail(), false))
+        // A child keeps its scroll for as long as its id lives, so each opened ad gets its own and starts at the top.
+        using (var scroll = ImRaii.Child($"##leveEditorScroll{_editorSession}", ImGui.GetContentRegionAvail(), false))
         {
             if (scroll.Success)
             {
@@ -789,6 +793,30 @@ public sealed partial class MyLevemetesScreen
             var tl = new Vector2(origin.X + i * (slotW + gap), origin.Y);
             var br = tl + new Vector2(slotW, slotH);
 
+            var stagedWrap = slot.StagedConfirmed ? slot.StagedTex?.GetWrapOrDefault() : null;
+            var serverWrap = !slot.StagedConfirmed && !slot.PendingRemove && slot.Server is not null
+                && _photoTex.TryGetValue($"my_{_editId:N}_{slot.Server.Order}", out var st)
+                    ? st?.GetWrapOrDefault()
+                    : null;
+            var wrap = stagedWrap ?? serverWrap;
+            var hasImage = wrap != null;
+
+            // The remove cross is submitted before the slot it sits on: the first item submitted wins the click.
+            var xSize = Px(18f);
+            var xTL = new Vector2(br.X - xSize - Px(4f), tl.Y + Px(4f));
+            var removeClicked = false;
+            var xHovered = false;
+            if (hasImage)
+            {
+                ImGui.SetCursorScreenPos(xTL);
+                removeClicked = ImGui.InvisibleButton($"##leveSlotX{i}", new Vector2(xSize, xSize));
+                xHovered = ImGui.IsItemHovered();
+                if (xHovered)
+                {
+                    SharedUiHelpers.HandOnHover();
+                }
+            }
+
             ImGui.SetCursorScreenPos(tl);
             var clicked = ImGui.InvisibleButton($"##leveSlot{i}", new Vector2(slotW, slotH));
             var hovered = ImGui.IsItemHovered();
@@ -797,12 +825,6 @@ public sealed partial class MyLevemetesScreen
                 SharedUiHelpers.HandOnHover();
             }
 
-            var stagedWrap = slot.StagedConfirmed ? slot.StagedTex?.GetWrapOrDefault() : null;
-            var serverWrap = !slot.StagedConfirmed && !slot.PendingRemove && slot.Server is not null
-                && _photoTex.TryGetValue($"my_{_editId:N}_{slot.Server.Order}", out var st)
-                    ? st?.GetWrapOrDefault()
-                    : null;
-            var wrap = stagedWrap ?? serverWrap;
             if (wrap != null)
             {
                 Vector2 uv0;
@@ -838,37 +860,28 @@ public sealed partial class MyLevemetesScreen
                 dl.AddText(chipTL + new Vector2(Px(4f), Px(2f)), 0xFF000000u, label);
             }
 
-            var hasImage = wrap != null;
             if (hasImage)
             {
-                var xSize = Px(18f);
-                var xTL = new Vector2(br.X - xSize - Px(4f), tl.Y + Px(4f));
-                ImGui.SetCursorScreenPos(xTL);
-                if (ImGui.InvisibleButton($"##leveSlotX{i}", new Vector2(xSize, xSize)))
-                {
-                    if (slot.StagedConfirmed)
-                    {
-                        slot.StagedPath = "";
-                        slot.StagedTex = null;
-                        slot.StagedConfirmed = false;
-                    }
-                    else
-                    {
-                        slot.PendingRemove = true;
-                    }
-                }
-                var xHovered = ImGui.IsItemHovered();
-                if (xHovered)
-                {
-                    SharedUiHelpers.HandOnHover();
-                }
                 dl.AddCircleFilled(xTL + new Vector2(xSize, xSize) * 0.5f, xSize * 0.5f,
                     ImGui.GetColorU32(new Vector4(0f, 0f, 0f, xHovered ? 0.85f : 0.6f)));
                 IconDraw.AddCentered(dl, FontAwesomeIcon.Times, xSize * 0.55f,
                     xTL + new Vector2(xSize, xSize) * 0.5f, 0xFFFFFFFFu);
             }
 
-            if (clicked)
+            if (removeClicked)
+            {
+                if (slot.StagedConfirmed)
+                {
+                    slot.StagedPath = "";
+                    slot.StagedTex = null;
+                    slot.StagedConfirmed = false;
+                }
+                else
+                {
+                    slot.PendingRemove = true;
+                }
+            }
+            else if (clicked)
             {
                 PickSlotImage(slot);
             }
@@ -1020,65 +1033,17 @@ public sealed partial class MyLevemetesScreen
         {
             return;
         }
-        var windowPos = ImGui.GetWindowPos();
-        var windowSize = ImGui.GetWindowSize();
-        var dl = ImGui.GetWindowDrawList();
-        dl.AddRectFilled(windowPos, windowPos + windowSize,
-            ImGui.ColorConvertFloat4ToU32(new Vector4(0f, 0f, 0f, 0.55f)));
-
-        ImGui.SetCursorScreenPos(windowPos);
-        if (ImGui.InvisibleButton("##leveDelAdScrim", windowSize))
+        var answer = DrawDangerConfirm("leveDelAd", ref _confirmPanelHeight, Px(180f), Px(280f),
+            Loc.T("os.leve_delete_title"), Loc.T("os.leve_delete_confirm"), Loc.T("os.leve_delete"));
+        if (answer is null)
         {
-            _confirmDelete = false;
+            return;
         }
-
-        var w = Px(280f);
-        var pad = Px(16f, 16f);
-        var h = _confirmPanelHeight > 0f ? _confirmPanelHeight : Px(180f);
-        var panelPos = windowPos + (windowSize - new Vector2(w, h)) * 0.5f;
-
-        ImGui.SetCursorScreenPos(panelPos);
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, new Vector4(0.11f, 0.10f, 0.13f, 1f));
-        ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.32f, 0.30f, 0.38f, 0.65f));
-        ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, Px(12f));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, pad);
-        using (var child = ImRaii.Child("##leveDelAdPanel", new Vector2(w, h), true,
-                   ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.AlwaysUseWindowPadding))
+        _confirmDelete = false;
+        if (answer == true)
         {
-            if (child.Success)
-            {
-                var innerW = ImGui.GetContentRegionAvail().X;
-                ImGui.PushTextWrapPos(innerW);
-                Widgets.ModalUi.Header(innerW, FontAwesomeIcon.Trash,
-                    Loc.T("os.leve_delete_title"), UiColors.Danger);
-                ImGui.TextColored(UiColors.Body, Loc.T("os.leve_delete_confirm"));
-                ImGui.Spacing();
-                ImGui.Spacing();
-                var btnW = (innerW - Px(8f)) * 0.5f;
-                PushThemeButton(ThemeService.Current);
-                ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, Px(8f));
-                if (SharedUiHelpers.Button(Loc.T("common.cancel"), new Vector2(btnW, Px(30f))))
-                {
-                    _confirmDelete = false;
-                }
-                ImGui.PopStyleVar();
-                PopThemeButton();
-                ImGui.SameLine(0f, Px(8f));
-                PushDangerButton();
-                ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, Px(8f));
-                if (SharedUiHelpers.Button(Loc.T("os.leve_delete"), new Vector2(btnW, Px(30f))))
-                {
-                    _confirmDelete = false;
-                    DeleteAd();
-                }
-                ImGui.PopStyleVar();
-                ImGui.PopStyleColor(3);
-                ImGui.PopTextWrapPos();
-                _confirmPanelHeight = ImGui.GetCursorPosY() + pad.Y;
-            }
+            DeleteAd();
         }
-        ImGui.PopStyleVar(2);
-        ImGui.PopStyleColor(2);
     }
 
     private void DeleteAd()

@@ -9,6 +9,7 @@ using AetherLove.UI;
 using AetherLove.Widgets;
 using AetherOS.PetKit.Engine;
 using AetherOS.Apps.Aetherling.Screens.Games;
+using AetherOS.Apps.Aetherling.Screens.Games.LumiLink;
 using AetherOS.Apps.Aetherling.Ui;
 using AetherOS.Sdk;
 using Dalamud.Bindings.ImGui;
@@ -41,16 +42,27 @@ internal sealed class GamesScreen
     private readonly PetRuntime _runtime;
     private readonly IArcadeScores _scores;
     private readonly IAppStorage _storage;
+
+    /// <summary>Lumi-Link's tiles pick, made on its own panel off the title and handed to the game at
+    /// every start.</summary>
+    private int _lumiLinkTiles = LumiLinkPieces.RandomTiles;
+    private readonly LumiLinkTilesPanel _lumiLinkTilesPanel = new();
     private readonly SoftLeaderboardPanel _leaderboard;
     private readonly CloudHopGame _cloudHop = new();
-    private readonly CrystalCatchGame _crystalCatch = new();
-    private readonly HillRollGame _hillRoll = new();
+    private readonly Games.CrystalCatch.CrystalCatchGame _crystalCatch = new();
+    private readonly Games.CrystalCatch.CrystalCatchGuide _crystalCatchGuide = new();
+    private readonly Games.HillRoll.HillRollGame _hillRoll = new();
+    private readonly Games.HillRoll.HillRollGuide _hillRollGuide = new();
     private readonly Games.LumiLink.LumiLinkGame _lumiLink = new();
     private readonly Games.LumiLink.LumiLinkGuide _lumiLinkGuide = new();
     private readonly Games.Gyre.GyreGame _gyre = new();
     private readonly Games.Gyre.GyreGuide _gyreGuide = new();
+    private readonly Games.Plummet.PlummetGame _plummet = new();
+    private readonly Games.Plummet.PlummetGuide _plummetGuide = new();
     private readonly Games.AetherPop.PopGame _aetherPop = new();
     private readonly Games.AetherPop.PopGuide _aetherPopGuide = new();
+    private readonly Games.Booper.BooperGame _booper = new();
+    private readonly Games.Booper.BooperGuide _booperGuide = new();
     private readonly Dictionary<ArcadeGame, int> _bests = [];
 
     /// <summary>Games this shelf has never been opened for. A card wears "New" until its first open, not
@@ -88,6 +100,17 @@ internal sealed class GamesScreen
     private const float PopMusicPerFinalStep = 0.02f;
 
     private const float PopFinalMusicCap = 0.30f;
+
+    /// <summary>Booper has one loop for the whole run and climbs it a step per stage; past the halfway
+    /// stage every step counts double, so the board at its biggest plays 40% faster than the first
+    /// three colours did and the second half of the ladder is where the screws audibly tighten.</summary>
+    private const float BooperSpeedPerStage = 0.025f;
+
+    private const int BooperHalfwayStage = 6;
+
+    /// <summary>Crystal Catch's loop races for the whole Attunement and drops back the moment it ends.</summary>
+    private const float CrystalCatchBonusMusicSpeed = 1.45f;
+    private const float HillRollGlowMusicSpeed = 1.2f;
     private string? _bgmTrack;
     private float _bgmSpeed = 1f;
 
@@ -127,10 +150,30 @@ internal sealed class GamesScreen
         _runtime = runtime;
         _scores = scores;
         _storage = storage;
+        _lumiLinkTiles = storage.Get<int?>(LumiLinkTilesKey) ?? LumiLinkPieces.RandomTiles;
         _leaderboard = new SoftLeaderboardPanel(scores);
+        _tiles = BuildTiles();
     }
 
-    private IPetGame[] AllGames => [_cloudHop, _crystalCatch, _hillRoll, _lumiLink, _gyre, _aetherPop];
+    private IPetGame[] AllGames => [_cloudHop, _crystalCatch, _hillRoll, _lumiLink, _gyre, _aetherPop, _booper, _plummet];
+
+    /// <summary>One shelf tile: the art file it wears and the game behind it. A tile with no game is art
+    /// and nothing else, which is how a game reaches the shelf before it is playable: it does not open,
+    /// carries no board and wears no New pill.</summary>
+    private readonly record struct HubTile(string Art, IPetGame? Game, FontAwesomeIcon Fallback);
+
+    private readonly HubTile[] _tiles;
+
+    private HubTile[] BuildTiles()
+    {
+        var games = AllGames;
+        var tiles = new HubTile[games.Length];
+        for (var i = 0; i < games.Length; i++)
+        {
+            tiles[i] = new HubTile(ArtName(games[i].Id), games[i], Fallback(games[i].Id));
+        }
+        return tiles;
+    }
 
     public void OnShow(AetherlingDto? core)
     {
@@ -179,15 +222,18 @@ internal sealed class GamesScreen
 
     /// <summary>Which games are new enough to say so. A game leaves this list when it stops being news;
     /// nothing else on the shelf has ever worn the badge, and an empty list is the resting state.</summary>
-    private static readonly ArcadeGame[] NewGames = [ArcadeGame.Gyre, ArcadeGame.AetherPop];
+    private static readonly ArcadeGame[] NewGames = [ArcadeGame.Gyre, ArcadeGame.AetherPop, ArcadeGame.Booper, ArcadeGame.Plummet];
 
     private static string NameKey(ArcadeGame game) => $"os.aetherling_game_{game.ToString().ToLowerInvariant()}";
+
+    /// <summary>The game's icon file under the downloaded games pack, without its extension.</summary>
+    private static string ArtName(ArcadeGame game) => game.ToString().ToLowerInvariant();
 
     /// <summary>How the game is played, shown on the countdown where it is about to be needed.</summary>
     private static string HintKey(ArcadeGame game) => $"os.aetherling_game_{game.ToString().ToLowerInvariant()}_hint";
 
-    /// <summary>What the game IS, for the shelf and the title screen. A card that recites the keybinds
-    /// sells nothing; the controls can wait until the player has chosen and is watching the countdown.</summary>
+    /// <summary>What the game IS, for its title screen. The shelf itself says only the name and the
+    /// week's score; the controls wait for the countdown, where they are about to be needed.</summary>
     private static string BlurbKey(ArcadeGame game) => $"os.aetherling_game_{game.ToString().ToLowerInvariant()}_blurb";
 
     /// <summary>Each game's own loop, under the plugin's bgm folder.</summary>
@@ -206,8 +252,25 @@ internal sealed class GamesScreen
         ArcadeGame.LumiLink => FontAwesomeIcon.Th,
         ArcadeGame.Gyre => FontAwesomeIcon.CircleNotch,
         ArcadeGame.AetherPop => FontAwesomeIcon.Bullseye,
+        ArcadeGame.Booper => FontAwesomeIcon.HandPointer,
+        ArcadeGame.Plummet => FontAwesomeIcon.AngleDoubleDown,
         _ => FontAwesomeIcon.Mountain,
     };
+
+    /// <summary>Booper's one loop; until it ships, Lumi-Link's stands in so the plumbing precedes the file.</summary>
+    private string BooperBgm()
+    {
+        const string Track = "bgm_booper.ogg";
+        return File.Exists(Path.Combine(_host.BgmRoot, Track)) ? Track : "bgm_lumi_link.ogg";
+    }
+
+    /// <summary>Plummet's one loop, played as it is: the track carries its own acceleration, so unlike the
+    /// siblings nothing here pitches it (owner, 2026-09-19). Cloud Hop's stands in while the file is missing.</summary>
+    private string PlummetBgm()
+    {
+        const string Track = "bgm_plummet.ogg";
+        return File.Exists(Path.Combine(_host.BgmRoot, Track)) ? Track : "bgm_cloudhop_dreamydandelion.ogg";
+    }
 
     /// <summary>Gyre swaps its loop per chapter of the ladder; a chapter whose track has not shipped
     /// yet falls back to the first one that exists, so the plumbing precedes the files.</summary>
@@ -283,7 +346,11 @@ internal sealed class GamesScreen
                 DrawTitle(ctx, dl, origin, size);
                 break;
             case Phase.Countdown:
-                DrawRun(ctx, dl, origin, size, 0f, inputActive: false);
+                // A respawn countdown keeps the game alive under it: the player can slide the rescue
+                // cloud while the numbers fall. A fresh start still holds the game at frame zero.
+                var respawn = _active is { RespawnPending: true };
+                DrawRun(ctx, dl, origin, size, respawn ? dt : 0f,
+                    inputActive: respawn && !ChromeHovered(origin, size), countdown: true);
                 DrawCountdown(ctx, dl, origin, size, dt);
                 ClaimStage(origin, size);
                 break;
@@ -305,6 +372,11 @@ internal sealed class GamesScreen
                 {
                     Finish();
                     _phase = Phase.Results;
+                }
+                else if (_active is { RespawnPending: true })
+                {
+                    _countdown = CountdownSeconds;
+                    _phase = Phase.Countdown;
                 }
                 else
                 {
@@ -357,6 +429,14 @@ internal sealed class GamesScreen
         {
             wanted = PopBgm(pop.Chapter);
         }
+        else if (wanted is not null && _active is Games.Booper.BooperGame)
+        {
+            wanted = BooperBgm();
+        }
+        else if (wanted is not null && _active is Games.Plummet.PlummetGame)
+        {
+            wanted = PlummetBgm();
+        }
         // Lumi-Link's loop climbs two percent per level, pitch and tempo together; Gyre's climbs across
         // the five stages of a chapter and starts over when the next chapter brings the other loop in.
         var speed = 1f;
@@ -375,6 +455,19 @@ internal sealed class GamesScreen
             speed = 1f + (PopSpeedPerRound * StageInChapter(popSpeed.Metric1));
             speed += Math.Min(PopFinalMusicCap, PopMusicPerFinalStep * popSpeed.FinalSteps);
         }
+        else if (wanted is not null && _active is Games.Booper.BooperGame booperSpeed)
+        {
+            var stage = booperSpeed.Metric1;
+            speed = 1f + (BooperSpeedPerStage * (stage + Math.Max(0, stage - BooperHalfwayStage)));
+        }
+        else if (wanted is not null && _active is Games.CrystalCatch.CrystalCatchGame catchSpeed && catchSpeed.InBonus)
+        {
+            speed = CrystalCatchBonusMusicSpeed;
+        }
+        else if (wanted is not null && _active is Games.HillRoll.HillRollGame hill)
+        {
+            speed = hill.Boosting ? HillRollGlowMusicSpeed : 1f;
+        }
         if (wanted == _bgmTrack && Math.Abs(speed - _bgmSpeed) < 0.001f)
         {
             return;
@@ -392,11 +485,25 @@ internal sealed class GamesScreen
     }
 
     private const string LumiLinkGuideKey = "games.lumilink.guideSeen";
+    private const string LumiLinkTilesKey = "games.lumilink.tiles";
     private const string GyreGuideKey = "games.gyre.guideSeen";
     private const string PopGuideKey = "games.aetherpop.guideSeen";
+    private const string BooperGuideKey = "games.booper.guideSeen";
+    private const string PlummetGuideKey = "games.plummet.guideSeen";
+    private const string CrystalCatchGuideKey = "games.crystalcatch.guideSeen";
+    private const string HillRollGuideKey = "games.hillroll.guideSeen";
 
     private void Start(IPetGame game)
     {
+        if (game is Games.HillRoll.HillRollGame && _storage.Get<bool?>(HillRollGuideKey) != true && !_hillRollGuide.Active)
+        {
+            _hillRollGuide.Show(() =>
+            {
+                _storage.Set(HillRollGuideKey, true);
+                Start(game);
+            });
+            return;
+        }
         // The match-3 explains itself the first time; the explainer carries the start with it.
         if (game is Games.LumiLink.LumiLinkGame && _storage.Get<bool?>(LumiLinkGuideKey) != true && !_lumiLinkGuide.Active)
         {
@@ -425,9 +532,39 @@ internal sealed class GamesScreen
             });
             return;
         }
+        if (game is Games.Booper.BooperGame && _storage.Get<bool?>(BooperGuideKey) != true && !_booperGuide.Active)
+        {
+            _booperGuide.Show(() =>
+            {
+                _storage.Set(BooperGuideKey, true);
+                Start(game);
+            });
+            return;
+        }
+        if (game is Games.Plummet.PlummetGame && _storage.Get<bool?>(PlummetGuideKey) != true && !_plummetGuide.Active)
+        {
+            _plummetGuide.Show(() =>
+            {
+                _storage.Set(PlummetGuideKey, true);
+                Start(game);
+            });
+            return;
+        }
+        if (game is Games.CrystalCatch.CrystalCatchGame && _storage.Get<bool?>(CrystalCatchGuideKey) != true && !_crystalCatchGuide.Active)
+        {
+            _crystalCatchGuide.Show(() =>
+            {
+                _storage.Set(CrystalCatchGuideKey, true);
+                Start(game);
+            });
+            return;
+        }
         _lumiLink.SetCreature(_core);
+        _lumiLink.Tiles = _lumiLinkTiles;
         _gyre.SetCreature(_core);
         _aetherPop.SetCreature(_core);
+        _plummet.SetCreature(_core);
+        _crystalCatch.SetCreature(_core);
         _active = game;
         game.Reset(new Random());
         _countdown = CountdownSeconds;
@@ -467,7 +604,6 @@ internal sealed class GamesScreen
         Look.Motes(dl, origin, size, 22, Look.CrystalPale, 0.4f, ImGui.GetTime(), ctx.ReduceMotion);
 
         var pad = Px(PadX);
-        var name = _core?.PetName ?? AetherlingLimits.DefaultName;
         var y = PetPageUi.Header(ctx, dl, origin, ctx.Localize("os.aetherling_games_title"));
 
         // Under the title and on its left edge: centred, it landed beside the heading rather than below it.
@@ -475,120 +611,136 @@ internal sealed class GamesScreen
             Look.U32(Look.Whisper), ctx.Localize("os.aetherling_games_pick"));
         y += (ImGui.GetTextLineHeight() * 0.92f) + Px(12f);
 
-        var cardW = size.X - (pad * 2f);
-        var gap = Px(8f);
+        var gap = Px(10f);
+        var cellW = (size.X - (pad * 2f) - gap) * 0.5f;
+        var rows = (_tiles.Length + 1) / 2;
+        var room = (origin.Y + size.Y - PetNavBar.Reserved) - y;
+        var cellH = MathF.Min(Px(188f), (room - (gap * (rows - 1))) / rows);
+
         FirstCardRect = null;
         FirstTrophyRect = null;
-        foreach (var game in AllGames)
+        for (var i = 0; i < _tiles.Length; i++)
         {
-            var tl = new Vector2(origin.X + pad, y);
-            var height = DrawGameCard(ctx, dl, game, tl, cardW);
+            var tl = new Vector2(
+                origin.X + pad + ((i % 2) * (cellW + gap)),
+                y + ((i / 2) * (cellH + gap)));
+            DrawGameTile(ctx, dl, _tiles[i], tl, new Vector2(cellW, cellH));
             if (FirstCardRect is null)
             {
-                FirstCardRect = (tl, tl + new Vector2(cardW, height));
+                FirstCardRect = (tl, tl + new Vector2(cellW, cellH));
                 FirstTrophyRect = _lastTrophyRect;
             }
-            y += height + gap;
         }
     }
 
-    /// <summary>One game's card, sized to its own text rather than to a guess: the how-to lines are a
-    /// sentence in six languages and a fixed height had them running over the best line. Returns the
-    /// height it drew, so the list can stack whatever each card needed.</summary>
-    private float DrawGameCard(OsAppContext ctx, ImDrawListPtr dl, IPetGame game, Vector2 tl, float width)
+    /// <summary>One tile on the shelf: the art, and this week's own score under it. The art carries the
+    /// game's name, so the tile does not repeat it. The tile fits the room it is given rather than a fixed
+    /// guess, so every row lands above the nav bar at any phone size. A tile with no game behind it draws
+    /// the same but takes no clicks.</summary>
+    private void DrawGameTile(OsAppContext ctx, ImDrawListPtr dl, HubTile tile, Vector2 tl, Vector2 size)
     {
-        // Six games fit the shelf without scrolling only because the card is measured rather than
-        // guessed: the padding, the icon and the gaps between the three lines are all as small as they
-        // can be while the blurb still reads as a paragraph. The mascot used to idle under the cards
-        // and gave its room to the sixth.
-        const float HintScale = 0.82f;
-        var padIn = Px(9f);
-        var iconSide = Px(64f);
-        var trophySide = Px(24f);
+        const float ScoreScale = 0.8f;
+        var padIn = Px(8f);
+        var trophySide = Px(22f);
+        var lineH = ImGui.GetTextLineHeight();
+        var textBlock = lineH * ScoreScale;
+        var iconSide = MathF.Max(Px(24f),
+            MathF.Min(size.X - (padIn * 2f), size.Y - (padIn * 2f) - textBlock - Px(6f)));
 
-        var textX = tl.X + padIn + iconSide + Px(11f);
-        var textLimit = tl.X + width - textX - padIn;
-        var hint = ctx.Localize(BlurbKey(game.Id));
-        var best = _bests.GetValueOrDefault(game.Id);
-        var bestText = best > 0
-            ? string.Format(ctx.Localize("os.aetherling_game_best"), best.ToString("N0"))
-            : string.Empty;
+        // The trophy is submitted before the tile's own button, so its little corner wins the click.
+        var trophyTL = tl + new Vector2(size.X - trophySide - Px(5f), size.Y - trophySide - Px(4f));
+        var trophyClicked = false;
+        var trophyHovered = false;
+        var clicked = false;
+        var hovered = false;
+        if (tile.Game is { } playable)
+        {
+            _lastTrophyRect = (trophyTL, trophyTL + new Vector2(trophySide, trophySide));
+            ImGui.SetCursorScreenPos(trophyTL);
+            trophyClicked = ImGui.InvisibleButton($"##gameTrophy{tile.Art}", new Vector2(trophySide, trophySide));
+            HandOnHover();
+            trophyHovered = ImGui.IsItemHovered();
 
-        var nameH = ImGui.GetTextLineHeight();
-        var hintH = Look.WrappedHeight(hint, textLimit, HintScale);
-        var bestH = bestText.Length > 0 ? ImGui.GetTextLineHeight() * HintScale : 0f;
-        var textBlock = nameH + Px(4f) + hintH + (bestH > 0f ? Px(4f) + bestH : 0f);
-        var height = MathF.Max(iconSide + (padIn * 2f), textBlock + (padIn * 2f));
+            ImGui.SetCursorScreenPos(tl);
+            clicked = ImGui.InvisibleButton($"##gameCard{tile.Art}", size);
+            HandOnHover();
+            hovered = ImGui.IsItemHovered();
 
-        // The trophy is submitted before the card's own button, so its little corner wins the click.
-        var trophyTL = tl + new Vector2(width - trophySide - Px(10f), height - trophySide - Px(8f));
-        _lastTrophyRect = (trophyTL, trophyTL + new Vector2(trophySide, trophySide));
-        ImGui.SetCursorScreenPos(trophyTL);
-        var trophyClicked = ImGui.InvisibleButton($"##gameTrophy{game.Id}", new Vector2(trophySide, trophySide));
-        HandOnHover();
-        var trophyHovered = ImGui.IsItemHovered();
-
-        ImGui.SetCursorScreenPos(tl);
-        var clicked = ImGui.InvisibleButton($"##gameCard{game.Id}", new Vector2(width, height));
-        HandOnHover();
-        var hovered = ImGui.IsItemHovered();
+            if (trophyClicked)
+            {
+                _boardGame = playable.Id;
+                _boardReturn = Phase.Select;
+                _phase = Phase.Leaderboard;
+            }
+            else if (clicked)
+            {
+                if (_unopened.Remove(playable.Id))
+                {
+                    _storage.Set(OpenedKey(playable.Id), (bool?)true);
+                }
+                _active = playable;
+                _phase = Phase.Title;
+            }
+        }
 
         var radius = Px(16f);
-        dl.AddRectFilled(tl, tl + new Vector2(width, height),
-            Look.U32(new Vector4(1f, 1f, 1f, hovered ? 0.10f : 0.055f)), radius);
-        dl.AddRect(tl, tl + new Vector2(width, height),
+        dl.AddRectFilled(tl, tl + size, Look.U32(new Vector4(1f, 1f, 1f, hovered ? 0.10f : 0.055f)), radius);
+        dl.AddRect(tl, tl + size,
             Look.U32(hovered ? Look.Crystal with { W = 0.5f } : new Vector4(1f, 1f, 1f, 0.12f)),
             radius, ImDrawFlags.RoundCornersAll, Px(1.2f));
 
-        DrawGameIcon(ctx, dl, game.Id, tl + new Vector2(padIn, (height - iconSide) * 0.5f), iconSide);
+        var blockTop = tl.Y + ((size.Y - iconSide - Px(6f) - textBlock) * 0.5f);
+        var iconTL = new Vector2(tl.X + ((size.X - iconSide) * 0.5f), blockTop);
+        DrawGameIcon(ctx, dl, tile.Art, tile.Fallback, iconTL, iconSide);
 
-        var textY = tl.Y + ((height - textBlock) * 0.5f);
-        var name = ctx.Localize(NameKey(game.Id));
-        var badge = _unopened.Contains(game.Id) ? ctx.Localize("os.news_new") : string.Empty;
-        var badgeW = badge.Length > 0
-            ? (ImGui.CalcTextSize(badge).X * HintScale) + Px(14f)
-            : 0f;
-        dl.AddText(new Vector2(textX, textY), Look.U32(Look.CrystalPale),
-            TruncateToWidth(name, textLimit - badgeW));
-        if (badge.Length > 0)
-        {
-            var badgeTl = new Vector2(
-                textX + MathF.Min(ImGui.CalcTextSize(name).X, textLimit - badgeW) + Px(8f),
-                textY + Px(2f));
-            var badgeH = (ImGui.GetTextLineHeight() * HintScale) + Px(3f);
-            dl.AddRectFilled(badgeTl, badgeTl + new Vector2(badgeW - Px(8f), badgeH),
-                Look.U32(Look.Spark, 0.9f), badgeH * 0.5f);
-            dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * HintScale,
-                badgeTl + new Vector2(Px(6f), Px(1f)), Look.U32(Look.Void), badge);
-        }
-        textY += nameH + Px(4f);
-        Look.LeftWrapped(dl, hint, textX, textY, textLimit, Look.U32(Look.Whisper), HintScale);
-        if (bestText.Length > 0)
-        {
-            dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * HintScale,
-                new Vector2(textX, textY + hintH + Px(4f)), Look.U32(Look.Spark, 0.9f), bestText);
-        }
+        var centreX = tl.X + (size.X * 0.5f);
+        var textY = blockTop + iconSide + Px(6f);
 
-        IconDraw.AddCentered(dl, FontAwesomeIcon.Trophy, Px(13f),
-            trophyTL + new Vector2(trophySide * 0.5f, trophySide * 0.5f),
-            Look.U32(trophyHovered ? Look.Spark : Look.Whisper));
+        if (tile.Game is { } scored)
+        {
+            var weekly = _leaderboard.MyWeekly(scored.Id);
+            var weeklyText = string.Format(ctx.Localize("os.aetherling_game_weekly"),
+                weekly is { } points ? points.ToString("N0") : "-");
+            var scoreLimit = (size.X - (padIn * 2f) - trophySide) / ScoreScale;
+            Look.Centred(dl, TruncateToWidth(weeklyText, scoreLimit),
+                centreX - (trophySide * 0.5f), textY, Look.U32(Look.Spark, 0.9f), ScoreScale);
 
-        if (trophyClicked)
-        {
-            _boardGame = game.Id;
-            _boardReturn = Phase.Select;
-            _phase = Phase.Leaderboard;
-        }
-        else if (clicked)
-        {
-            if (_unopened.Remove(game.Id))
+            IconDraw.AddCentered(dl, FontAwesomeIcon.Trophy, Px(12f),
+                trophyTL + new Vector2(trophySide * 0.5f, trophySide * 0.5f),
+                Look.U32(trophyHovered ? Look.Spark : Look.Whisper));
+
+            if (_unopened.Contains(scored.Id))
             {
-                _storage.Set(OpenedKey(game.Id), (bool?)true);
+                DrawNewRibbon(ctx, dl, iconTL, iconSide);
             }
-            _active = game;
-            _phase = Phase.Title;
         }
-        return height;
+    }
+
+    /// <summary>The corner sash an unopened game's art wears, painted in the phone's own language. It is
+    /// laid over the art at the art's own size and rounding, since it is drawn on the same square canvas.
+    /// Falls back to the text pill while the games pack is still downloading.</summary>
+    private void DrawNewRibbon(OsAppContext ctx, ImDrawListPtr dl, Vector2 tl, float side)
+    {
+        var path = Path.Combine(_host.AssetRoot, "games", $"new-{ctx.Culture.TwoLetterISOLanguageName}.png");
+        if (ctx.Capabilities.Textures.Get(path) is { } ribbon)
+        {
+            dl.AddImageRounded(ribbon, tl, tl + new Vector2(side, side), Vector2.Zero, Vector2.One,
+                Look.U32(new Vector4(1f, 1f, 1f, 1f)), side * 0.22f);
+            return;
+        }
+        DrawNewBadge(ctx, dl, tl + new Vector2(Px(5f), Px(5f)));
+    }
+
+    /// <summary>The little "New" pill in an unopened tile's top corner.</summary>
+    private static void DrawNewBadge(OsAppContext ctx, ImDrawListPtr dl, Vector2 tl)
+    {
+        const float Scale = 0.78f;
+        var badge = ctx.Localize("os.news_new");
+        var badgeH = (ImGui.GetTextLineHeight() * Scale) + Px(3f);
+        var badgeW = (ImGui.CalcTextSize(badge).X * Scale) + Px(10f);
+        dl.AddRectFilled(tl, tl + new Vector2(badgeW, badgeH), Look.U32(Look.Spark, 0.92f), badgeH * 0.5f);
+        dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * Scale, tl + new Vector2(Px(5f), Px(1f)),
+            Look.U32(Look.Void), badge);
     }
 
     /// <summary>The game's own title screen, the way a cabinet would open: the name up in lights over its
@@ -607,7 +759,8 @@ internal sealed class GamesScreen
         var iconSide = Px(116f);
         var y = origin.Y + (size.Y * 0.08f);
         Look.Halo(dl, new Vector2(centreX, y + (iconSide * 0.5f)), iconSide * 1.3f, Look.Crystal, 0.25f, 4);
-        DrawGameIcon(ctx, dl, game.Id, new Vector2(centreX - (iconSide * 0.5f), y), iconSide);
+        DrawGameIcon(ctx, dl, ArtName(game.Id), Fallback(game.Id),
+            new Vector2(centreX - (iconSide * 0.5f), y), iconSide);
         y += iconSide + Px(20f);
 
         Look.GlowText(dl, ctx.Localize(NameKey(game.Id)), centreX, y, Look.U32(Look.CrystalPale), 1.5f,
@@ -647,6 +800,12 @@ internal sealed class GamesScreen
                 _lumiLinkGuide.Show(null);
             }
             backTop += Px(52f);
+            if (DrawSoftButton(ctx, dl, "##titleTiles", ctx.Localize("os.aetherling_lumilink_tiles"), centreX,
+                backTop, false))
+            {
+                _lumiLinkTilesPanel.Show();
+            }
+            backTop += Px(52f);
         }
         if (game is Games.Gyre.GyreGame)
         {
@@ -666,6 +825,42 @@ internal sealed class GamesScreen
             }
             backTop += Px(52f);
         }
+        if (game is Games.Booper.BooperGame)
+        {
+            if (DrawSoftButton(ctx, dl, "##titleHelp", ctx.Localize("os.aetherling_booper_help"), centreX,
+                backTop, false))
+            {
+                _booperGuide.Show(null);
+            }
+            backTop += Px(52f);
+        }
+        if (game is Games.Plummet.PlummetGame)
+        {
+            if (DrawSoftButton(ctx, dl, "##titleHelp", ctx.Localize("os.aetherling_plummet_help"), centreX,
+                backTop, false))
+            {
+                _plummetGuide.Show(null);
+            }
+            backTop += Px(52f);
+        }
+        if (game is Games.CrystalCatch.CrystalCatchGame)
+        {
+            if (DrawSoftButton(ctx, dl, "##titleHelp", ctx.Localize("os.aetherling_crystalcatch_help"), centreX,
+                backTop, false))
+            {
+                _crystalCatchGuide.Show(null);
+            }
+            backTop += Px(52f);
+        }
+        if (game is Games.HillRoll.HillRollGame)
+        {
+            if (DrawSoftButton(ctx, dl, "##titleHelp", ctx.Localize("os.aetherling_hillroll_help"), centreX,
+                backTop, false))
+            {
+                _hillRollGuide.Show(null);
+            }
+            backTop += Px(52f);
+        }
         if (DrawSoftButton(ctx, dl, "##titleBack", ctx.Localize("os.aetherling_game_tohub"), centreX,
             backTop, false))
         {
@@ -673,14 +868,23 @@ internal sealed class GamesScreen
             _phase = Phase.Select;
         }
         _lumiLinkGuide.Draw(ctx, origin, size, _host.AssetRoot, _core);
+        if (_lumiLinkTilesPanel.Draw(ctx, origin, size, _host.AssetRoot, ref _lumiLinkTiles))
+        {
+            _storage.Set(LumiLinkTilesKey, (int?)_lumiLinkTiles);
+        }
         _gyreGuide.Draw(ctx, origin, size, _host.AssetRoot, _core, _runtime);
         _aetherPopGuide.Draw(ctx, origin, size, _host.AssetRoot, _core, _runtime);
+        _booperGuide.Draw(ctx, origin, size, _host.AssetRoot, _runtime);
+        _plummetGuide.Draw(ctx, origin, size, _host.AssetRoot, _runtime, (AetherlingElement)PetState.AttunedElement(_core));
+        _crystalCatchGuide.Draw(ctx, origin, size, _host.AssetRoot, _runtime, (AetherlingElement)PetState.AttunedElement(_core));
+        _hillRollGuide.Draw(ctx, origin, size, _host.AssetRoot, _runtime);
     }
 
-    private void DrawGameIcon(OsAppContext ctx, ImDrawListPtr dl, ArcadeGame game, Vector2 tl, float side)
+    private void DrawGameIcon(OsAppContext ctx, ImDrawListPtr dl, string art, FontAwesomeIcon fallback,
+        Vector2 tl, float side)
     {
         var radius = side * 0.22f;
-        var path = Path.Combine(_host.AssetRoot, "games", $"{game.ToString().ToLowerInvariant()}.png");
+        var path = Path.Combine(_host.AssetRoot, "games", $"{art}.png");
         if (ctx.Capabilities.Textures.Get(path) is { } texture)
         {
             // The art carries its own frame and glow, so it gets the tile to itself: a plate behind it
@@ -690,11 +894,12 @@ internal sealed class GamesScreen
             return;
         }
         dl.AddRectFilled(tl, tl + new Vector2(side, side), Look.U32(Look.Crystal, 0.12f), radius);
-        IconDraw.AddCentered(dl, Fallback(game), side * 0.44f, tl + new Vector2(side * 0.5f, side * 0.5f),
+        IconDraw.AddCentered(dl, fallback, side * 0.44f, tl + new Vector2(side * 0.5f, side * 0.5f),
             Look.U32(Look.Crystal));
     }
 
-    private void DrawRun(OsAppContext ctx, ImDrawListPtr dl, Vector2 origin, Vector2 size, float dt, bool inputActive)
+    private void DrawRun(OsAppContext ctx, ImDrawListPtr dl, Vector2 origin, Vector2 size, float dt, bool inputActive,
+        bool countdown = false)
     {
         if (_active is not { } game || _runtime.Manifest is not { } manifest)
         {
@@ -702,8 +907,8 @@ internal sealed class GamesScreen
             return;
         }
 
-        // The mute chip is the screen's, so the screen is what swallows a sound; the games only ever say
-        // what happened.
+        // The mute chip and its bar are the screen's, so the screen is what swallows or softens a
+        // sound; the games only ever say what happened.
         var audio = ctx.Capabilities.Audio;
         var stage = new GameStage(origin, size, _runtime, manifest, _host.AssetRoot, ctx.ReduceMotion,
             inputActive,
@@ -711,9 +916,10 @@ internal sealed class GamesScreen
             {
                 if (!_host.BgmMuted)
                 {
-                    GameSounds.Play(audio, _host.SoundRoot, sound);
+                    GameSounds.Play(audio, _host.SoundRoot, sound, _host.BgmVolume);
                 }
-            });
+            },
+            countdown);
         game.UpdateAndDraw(ctx, dl, stage, dt);
     }
 
@@ -892,6 +1098,27 @@ internal sealed class GamesScreen
             Look.Centred(dl, string.Format(ctx.Localize("os.aetherling_game_best"), best.ToString("N0")),
                 centreX, y, Look.U32(Look.Whisper));
             y += Px(40f);
+        }
+
+        if (_active is { } lined)
+        {
+            const float LineScale = 0.85f;
+            var step = Look.LineStep(LineScale);
+            var halfGap = Px(8f);
+            var lines = lined.ResultLines(ctx);
+            foreach (var (label, value) in lines)
+            {
+                var labelW = ImGui.CalcTextSize(label).X * LineScale;
+                dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * LineScale, new Vector2(centreX - halfGap - labelW, y),
+                    Look.U32(Look.Whisper), label);
+                dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * LineScale, new Vector2(centreX + halfGap, y),
+                    Look.U32(Look.Body), value);
+                y += step;
+            }
+            if (lines.Count > 0)
+            {
+                y += Px(10f);
+            }
         }
 
         if (DrawSoftButton(ctx, dl, "##gameAgain", ctx.Localize("os.aetherling_game_again"), centreX, y, true))

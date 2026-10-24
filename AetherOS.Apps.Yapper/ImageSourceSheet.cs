@@ -103,7 +103,7 @@ internal sealed class ImageSourceSheet
             dl.AddRectFilled(tl, tl + new Vector2(width, rowH), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.06f)), Px(8f));
         }
         IconDraw.AddCentered(dl, icon, Px(15f), tl + new Vector2(Px(16f), rowH * 0.5f),
-            ImGui.GetColorU32(ctx.Theme.Accent));
+            ImGui.GetColorU32(YapperTheme.Accent));
         dl.AddText(tl + new Vector2(Px(36f), (rowH - ImGui.GetTextLineHeight()) * 0.5f), 0xFFFFFFFFu, label);
         ImGui.SetCursorScreenPos(new Vector2(tl.X, tl.Y + rowH));
     }

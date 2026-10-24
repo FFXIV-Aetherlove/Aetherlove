@@ -13,10 +13,11 @@ namespace AetherOS.Apps.Yapper;
 
 /// <summary>The in-phone report dialog for yaps and yapper profiles: a reason box, a send button, and a
 /// sent confirmation. Drawn last by the app so it layers over whatever screen opened it.</summary>
-internal sealed class ReportOverlay(IYapperHost host)
+internal sealed class ReportOverlay(IYapperHost host, IGifService gifs)
 {
     private bool _open;
     private Guid? _yapId;
+    private string? _gifSlug;
     private Guid? _profileId;
     private string _targetHandle = string.Empty;
     private string _reason = string.Empty;
@@ -28,6 +29,7 @@ internal sealed class ReportOverlay(IYapperHost host)
     public void OpenForYap(YapDto dto)
     {
         _yapId = dto.Id;
+        _gifSlug = dto.Gif?.Slug;
         _profileId = null;
         _targetHandle = dto.Author?.Handle ?? "?";
         Reset();
@@ -36,6 +38,7 @@ internal sealed class ReportOverlay(IYapperHost host)
     public void OpenForProfile(Guid profileId, string handle)
     {
         _yapId = null;
+        _gifSlug = null;
         _profileId = profileId;
         _targetHandle = handle;
         Reset();
@@ -109,7 +112,7 @@ internal sealed class ReportOverlay(IYapperHost host)
     {
         var dl = ImGui.GetWindowDrawList();
         IconDraw.AddCentered(dl, FontAwesomeIcon.Flag, Px(13f),
-            ImGui.GetCursorScreenPos() + new Vector2(Px(8f), Px(9f)), ImGui.GetColorU32(ctx.Theme.Accent));
+            ImGui.GetCursorScreenPos() + new Vector2(Px(8f), Px(9f)), ImGui.GetColorU32(YapperTheme.Accent));
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Px(22f));
         ImGui.TextUnformatted(string.Format(Loc.T("os.yapper_report_title"), _targetHandle));
         ImGui.Dummy(new Vector2(0f, Px(8f)));
@@ -146,6 +149,7 @@ internal sealed class ReportOverlay(IYapperHost host)
     {
         var yapId = _yapId;
         var profileId = _profileId;
+        var gifSlug = _gifSlug;
         var reason = _reasonField.Value(_reason).Trim();
         _sending = true;
         _error = null;
@@ -154,6 +158,10 @@ internal sealed class ReportOverlay(IYapperHost host)
             try
             {
                 await host.ReportYapAsync(yapId, profileId, reason).ConfigureAwait(false);
+                if (gifSlug is not null)
+                {
+                    gifs.Report(gifSlug, "other");
+                }
                 _done = true;
             }
             catch (Exception ex)

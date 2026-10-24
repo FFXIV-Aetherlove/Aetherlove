@@ -37,7 +37,7 @@ internal static class ProfileRu
         ["profile.back_to_swiping"] = "Назад к анкетам",
 
         ["profile.report_profile"] = "Пожаловаться на профиль",
-        ["profile.report_warning"] = "⚠  Ложные или недобросовестные жалобы приводят к предупреждениям на вашем собственном аккаунте, повторные нарушения могут привести к приостановке аккаунта. Пожалуйста, отправляйте жалобы только на профили, которые действительно нарушают правила.",
+        ["profile.report_warning"] = "Ложные или недобросовестные жалобы приводят к предупреждениям на вашем собственном аккаунте, повторные нарушения могут привести к приостановке аккаунта. Пожалуйста, отправляйте жалобы только на профили, которые действительно нарушают правила.",
         ["profile.report_prompt"] = "Расскажите нашим модераторам, что не так с {0}:",
         ["profile.this_profile"] = "этим профилем",
         ["profile.report_agree"] = "Я понимаю, что ложные/недобросовестные жалобы могут привести к предупреждениям на моём аккаунте.",
@@ -65,12 +65,12 @@ internal static class ProfileRu
         ["profile.stat_loves_you"] = "любят вас",
         ["profile.stat_matches"] = "Пары",
         ["profile.stat_match_rate"] = "Доля пар",
-        ["profile.back_to_my"] = "← Назад",
+        ["profile.back_to_my"] = "Назад",
 
         ["profile.load_profile_failed"] = "Не удалось загрузить ваш профиль: {0}",
         ["profile.retry"] = "Повторить",
         ["profile.saving"] = "Сохранение…",
-        ["profile.saved"] = "Сохранено  ✓",
+        ["profile.saved"] = "Сохранено",
         ["profile.save_changes"] = "Сохранить изменения",
 
         ["profile.heading_character"] = "Персонаж",
@@ -123,7 +123,7 @@ internal static class ProfileRu
 
         ["profile.new_photo_ready"] = "Новое фото готово, ещё не сохранено.",
         ["profile.change_photo"] = "Сменить фото",
-        ["profile.profile_picture_set"] = "Фото профиля: установлено  ✓",
+        ["profile.profile_picture_set"] = "Фото профиля: установлено",
         ["profile.no_profile_picture"] = "Фото профиля не установлено.",
         ["profile.upload_avatar"] = "Загрузить аватар…",
 
@@ -138,7 +138,7 @@ internal static class ProfileRu
         ["profile.sfw_mismatch_warning"] = "Наша система проверяет каждое фото. Если вы пометите NSFW-фото как SFW, мы отправим его на модерацию. Мы также можем приостановить ваш аккаунт.",
         ["profile.photo_ready"] = "Фото готово, ещё не сохранено.",
         ["profile.replace"] = "Заменить",
-        ["profile.photo_set"] = "Фото установлено  ✓",
+        ["profile.photo_set"] = "Фото установлено",
         ["profile.currently_nsfw"] = "Сейчас: NSFW",
         ["profile.currently_sfw"] = "Сейчас: SFW",
         ["profile.remove"] = "Удалить",
@@ -235,5 +235,8 @@ internal static class ProfileRu
         ["profile.move_right"] = "Вправо",
         ["profile.move_blocked_nsfw"] = "Главное фото должно быть SFW. Сюда нельзя переместить NSFW-фото.",
         ["profile.move_blocked_unsaved"] = "Сначала сохраните изменения. После этого фото можно перемещать.",
+
+        // added after update 2.8.0.0
+        ["profile.favourite_book"] = "Любимая книга",
     };
 }

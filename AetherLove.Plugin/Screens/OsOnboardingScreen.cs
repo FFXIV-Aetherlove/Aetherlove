@@ -38,10 +38,11 @@ public sealed partial class OsOnboardingScreen
         PassphraseConfirm = 6,
         Profile = 7,
         Translations = 8,
-        Done = 9,
+        Gifs = 9,
+        Done = 10,
     }
 
-    private const int TotalSteps = 10;
+    private const int TotalSteps = 11;
     private const int PassphraseMinLength = 8;
 
     private readonly Services.Crypto.AccountEncryptionService _encryption;
@@ -205,6 +206,9 @@ public sealed partial class OsOnboardingScreen
                     case Step.Translations:
                         DrawTranslations();
                         break;
+                    case Step.Gifs:
+                        DrawGifs();
+                        break;
                     case Step.Done:
                         DrawDone();
                         break;
@@ -291,6 +295,11 @@ public sealed partial class OsOnboardingScreen
                 return;
             case Step.Translations:
                 CommitTranslationStep();
+                _gifEnable = false;
+                _step = Step.Gifs;
+                return;
+            case Step.Gifs:
+                CommitGifStep();
                 _step = Step.Done;
                 return;
             default:

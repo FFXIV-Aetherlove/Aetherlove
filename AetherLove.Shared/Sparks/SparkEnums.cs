@@ -144,4 +144,8 @@ public enum SparkAction : short
     /// <summary>The Starlight Cup completion prize, credited outside the earning system once all four
     /// races of a week's cup are acknowledged; RefId is the cup. The wallet shows it as "Starlight Cup".</summary>
     StarlightCup = 35,
+
+    /// <summary>Voted in a community poll; credited server-side on the first vote only, RefId is the poll so
+    /// a changed vote or a vote from Yapper never pays again.</summary>
+    PollVote = 36,
 }

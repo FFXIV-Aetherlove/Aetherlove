@@ -429,7 +429,7 @@ public partial class ChatListScreen
             SortMatches();
         }
 
-        var preview = DecryptPreview(updated);
+        var preview = p.Gif is not null ? Loc.T("gif.preview") : DecryptPreview(updated);
         if (preview != null)
         {
             _previewByPeer[updated.PeerProfileId] = preview;
@@ -454,8 +454,12 @@ public partial class ChatListScreen
     {
         if (m.LastMessageCiphertext.Length == 0)
         {
-            // A picture with no caption is a message with no ciphertext, not an unreadable one.
-            return m.LastMessageAtUtc is null ? null : Loc.T("chat.preview_image");
+            // A picture with no caption, or a GIF, is a message with no ciphertext, not an unreadable one.
+            if (m.LastMessageAtUtc is null)
+            {
+                return null;
+            }
+            return LastCachedMessageIsGif(m) ? Loc.T("gif.preview") : Loc.T("chat.preview_image");
         }
         var key = KeyForPeer(m);
         if (key is null)
@@ -501,6 +505,20 @@ public partial class ChatListScreen
         {
             return null;
         }
+    }
+
+    /// <summary>The match summary carries no message type, so an empty-ciphertext last message is only known
+    /// to be a GIF when the local cache already holds it; otherwise it reads as a photo.</summary>
+    private bool LastCachedMessageIsGif(MatchSummaryDto m)
+    {
+        foreach (var cached in _sync.Cache.GetConversation(m.PeerProfileId))
+        {
+            if (cached.CreatedAtUtc == m.LastMessageAtUtc)
+            {
+                return cached.Gif is not null;
+            }
+        }
+        return false;
     }
 
     private byte[] DecryptWithHistory(MatchSummaryDto match, byte[] key, byte[] nonce, byte[] ciphertext)

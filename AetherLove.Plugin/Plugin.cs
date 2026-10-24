@@ -46,6 +46,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IContextMenu ContextMenu { get; private set; } = null!;
     [PluginService] internal static IKeyState KeyState { get; private set; } = null!;
     [PluginService] internal static ITargetManager TargetManager { get; private set; } = null!;
+    [PluginService] internal static IPartyList PartyList { get; private set; } = null!;
     [PluginService] internal static ISigScanner SigScanner { get; private set; } = null!;
     [PluginService] internal static IGameInteropProvider GameInterop { get; private set; } = null!;
     [PluginService] internal static IToastGui ToastGui { get; private set; } = null!;
@@ -141,24 +142,30 @@ public sealed class Plugin : IDalamudPlugin
         services.AddSingleton<Widgets.SelfieCaptureOverlay>();
         services.AddSingleton<MaintenanceNoticeService>();
 
+        services.AddSingleton<Services.Endpoints.ServerEndpoints>();
+
+        // The fallback handler times each attempt itself, so these clients carry no timeout of their own.
         services.AddHttpClient<TokenService>(c =>
         {
             c.BaseAddress = new Uri(ServerBaseUrl);
-            c.Timeout = TimeSpan.FromSeconds(15);
-        });
+            c.Timeout = System.Threading.Timeout.InfiniteTimeSpan;
+        }).AddHttpMessageHandler(sp => new Services.Endpoints.ServerFallbackHandler(
+            sp.GetRequiredService<Services.Endpoints.ServerEndpoints>(), Log, retry: true));
 
         services.AddHttpClient<AuthService>(c =>
         {
             c.BaseAddress = new Uri(ServerBaseUrl);
-            c.Timeout = TimeSpan.FromSeconds(15);
-        });
+            c.Timeout = System.Threading.Timeout.InfiniteTimeSpan;
+        }).AddHttpMessageHandler(sp => new Services.Endpoints.ServerFallbackHandler(
+            sp.GetRequiredService<Services.Endpoints.ServerEndpoints>(), Log, retry: true));
 
         // A pack download runs for minutes on a slow line; the sync's own cancellation is the only timeout.
         services.AddHttpClient<Services.Assets.AssetLibrary>(c =>
         {
             c.BaseAddress = new Uri(ServerBaseUrl);
             c.Timeout = System.Threading.Timeout.InfiniteTimeSpan;
-        });
+        }).AddHttpMessageHandler(sp => new Services.Endpoints.ServerFallbackHandler(
+            sp.GetRequiredService<Services.Endpoints.ServerEndpoints>(), Log, retry: false));
         services.AddSingleton<Services.Assets.AssetSyncService>();
         services.AddSingleton<Services.Audio.BgmLibrary>();
         services.AddSingleton<Os.AssetUpdateCoordinator>();
@@ -175,6 +182,7 @@ public sealed class Plugin : IDalamudPlugin
         services.AddSingleton<Services.Echo.EchoHostClient>();
         services.AddSingleton<Services.Echo.EchoStateService>();
         services.AddSingleton<Services.Together.TogetherStateService>();
+        services.AddSingleton<Services.VenueGames.BlackjackPushes>();
         services.AddSingleton<Services.Together.WayfinderRunStateService>();
         services.AddSingleton<Services.Together.LumiRaceRunStateService>();
         services.AddSingleton<Services.Translation.TranslationService>();
@@ -188,6 +196,7 @@ public sealed class Plugin : IDalamudPlugin
             sp.GetRequiredService<Services.Hub.AetherHubContext>(),
             sp.GetRequiredService<Configuration>(),
             sp.GetRequiredService<AetherOS.Sdk.IAppCapabilities>(),
+            sp.GetRequiredService<Services.Endpoints.ServerEndpoints>(),
             openTranslationSettings: () =>
             {
                 sp.GetRequiredService<MainPluginWindow>().IsOpen = true;
@@ -231,6 +240,7 @@ public sealed class Plugin : IDalamudPlugin
         services.AddSingleton<Os.AppStorageService>();
         services.AddSingleton<Os.AudioService>();
         services.AddSingleton<Os.ServerBarService>();
+        services.AddSingleton<Os.GifService>();
         services.AddSingleton<Os.AppCapabilities>();
         services.AddSingleton<AetherOS.Sdk.IAppCapabilities>(sp => sp.GetRequiredService<Os.AppCapabilities>());
         services.AddSingleton<Os.ISocialBridge, Os.SocialBridgeService>();
@@ -508,6 +518,15 @@ public sealed class Plugin : IDalamudPlugin
         services.AddSingleton<AetherOS.Sdk.IAetherApp>(sp => new AetherOS.Apps.Calculator.CalculatorApp(
             () => Services.Localization.Loc.T("os.app_calculator"),
             sp.GetRequiredService<AetherOS.Sdk.IAppCapabilities>()));
+#if DEBUG
+        // Venue Games is held back from Release builds until it has been tested in game.
+        services.AddSingleton<Os.VenueGamesHostService>();
+        services.AddSingleton<AetherOS.Sdk.IAetherApp>(sp => new AetherOS.Apps.VenueGames.VenueGamesApp(
+            () => Services.Localization.Loc.T("os.app_venuegames"),
+            sp.GetRequiredService<Os.VenueGamesHostService>(),
+            sp.GetRequiredService<AetherOS.Sdk.IAppCapabilities>(),
+            sp.GetRequiredService<AetherOS.Sdk.IOsShell>()));
+#endif
         services.AddSingleton<Os.IOsAccountInfo, Os.OsAccountInfo>();
         services.AddSingleton<Os.IOsTogether, Os.OsTogetherService>();
         services.AddAetherOsShell();

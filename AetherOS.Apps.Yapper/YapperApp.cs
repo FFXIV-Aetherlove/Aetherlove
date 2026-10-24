@@ -14,11 +14,12 @@ using Dalamud.Interface;
 
 namespace AetherOS.Apps.Yapper;
 
-/// <summary>Yapper: the microblogging + gallery social app. Bottom nav: Home, Explore, Post (center
-/// action), Notifications, Profile. A missing Yapper profile routes into onboarding first.</summary>
+/// <summary>Yapper: the microblogging + gallery social app. Bottom nav: Home, Explore, Inbox, You, with a floating
+/// Yap button on Home and the activity bell in Home's header. A missing Yapper profile routes into onboarding
+/// first. The whole app draws in the player's own accent over a tinted charcoal background.</summary>
 public sealed class YapperApp : IAetherApp, IAppSettings
 {
-    internal enum View { Home, Explore, Profile, Onboarding, Tour, Compose, Detail, Bookmarks, PeerProfile, TagFeed, Settings, Messages, DmChat, FollowList }
+    internal enum View { Home, Explore, Profile, Onboarding, Tour, Compose, Detail, Bookmarks, PeerProfile, TagFeed, Settings, Messages, DmChat, FollowList, Activity }
 
     private const int BackStackCap = 16;
 
@@ -61,6 +62,10 @@ public sealed class YapperApp : IAetherApp, IAppSettings
             _levemeteShare.PendingOpenReturnApp = Id;
             _shell?.OpenApp("levemetes");
         }
+        else if (embed.Kind == YapEmbedKind.Poll)
+        {
+            _shell?.SendIntent("news", OsIntents.CreateReturn(OsIntents.OpenPoll, embed.Id, Id));
+        }
     }
     private readonly TagFeedScreen _tagFeed;
     private readonly SettingsScreen _settings;
@@ -71,6 +76,14 @@ public sealed class YapperApp : IAetherApp, IAppSettings
     private readonly DmChatScreen _dmChat;
     private bool _dmKeysEnsured;
     private int _dmKeysEnsuring;
+
+    private readonly YapperSheet _sheet = new();
+    private readonly YapperAppearanceUi _appearanceUi = new();
+    private YapperAppearance _appearance;
+    private bool _appearanceStored;
+    private bool _appearanceDirty;
+    private double _appearanceChangedAt;
+    private bool _colorPromptShown;
 
     private readonly List<View> _backStack = [];
     private readonly AetherLove.UI.EntranceAnimation _entrance = new();
@@ -90,15 +103,21 @@ public sealed class YapperApp : IAetherApp, IAppSettings
         _venueShare = venueShare;
         _levemeteShare = levemeteShare;
         _storage = caps.Storage("yapper");
+        YapperFonts.Preload();
+        var storedLook = _storage.Get<YapperAppearance>(YapperAppearance.StorageKey);
+        _appearanceStored = storedLook is not null;
+        _appearance = storedLook?.Sanitized() ?? YapperAppearance.Default;
         _mediaCache = new YapperMediaCache(host, System.IO.Path.Combine(_storage.Directory, "MediaCache"));
         _mediaViewer = new MediaViewer(_mediaCache);
-        _reportOverlay = new ReportOverlay(host);
+        _reportOverlay = new ReportOverlay(host, caps.Gifs);
         _translate = new AetherLove.UI.TranslateUi("yapper", caps.Translation,
             () => _shell?.SendIntent("settings", OsIntents.CreateReturn(OsIntents.OpenTranslationSettings, "yapper")));
+        _gifs = new AetherLove.UI.GifPicker(caps.Gifs,
+            () => _shell?.SendIntent("settings", OsIntents.CreateReturn(OsIntents.OpenGifSettings, "yapper")));
         _notifications = new NotificationsScreen(host, _mediaCache, OpenYapById, OpenPeerProfile,
-            () => OpenFollowList(_me?.ProfileId, true), OnInboxRead);
+            () => OpenFollowList(_me?.ProfileId, true), OnInboxRead, Back, OpenMenu);
         host.NotificationReceived += OnNotificationPush;
-        _yapCard = new YapCard(host, _store, _mediaCache, _translate,
+        _yapCard = new YapCard(host, _store, _mediaCache, _translate, _gifs, _sheet,
             () => _me?.ProfileId,
             OpenDetail,
             dto => OpenCompose(ComposeScreen.Mode.Reply, dto),
@@ -116,29 +135,40 @@ public sealed class YapperApp : IAetherApp, IAppSettings
             () => _me?.PinnedYapId,
             SetPinned);
         _home = new HomeScreen(_store, c => host.GetFollowingFeedAsync(c), CreateForYouPane, MarkSeen,
-            c => _notifications.Draw(c), () => _me?.UnreadNotifications ?? 0, () => _notifications.OnShow());
-        _explore = new ExploreScreen(host, _mediaCache, () => _me?.ProfileId, OpenTag, OpenPeerProfile, OnFollowChanged);
+            () => _me?.UnreadNotifications ?? 0, OpenMenu, () => Navigate(View.Activity));
+        _explore = new ExploreScreen(host, _store, _mediaCache, () => _me?.ProfileId, OpenTag, OpenPeerProfile, OnFollowChanged, Back, OpenMenu);
         _profile = new ProfileScreen(host, _store, _mediaCache, () => _me, RefreshMe,
             () => Navigate(View.Bookmarks), () => Navigate(View.Settings),
-            followers => OpenFollowList(_me?.ProfileId, followers), _imageSheet, RequestPhotoPick, OpenDetail);
+            followers => OpenFollowList(_me?.ProfileId, followers), _imageSheet, RequestPhotoPick, OpenDetail,
+            OpenEditProfile, Back, OpenMenu);
         _followList = new FollowListScreen(host, _mediaCache, () => _me?.ProfileId, Back, OpenPeerProfile, OnFollowChanged);
-        _onboarding = new OnboardingScreen(host, OnOnboarded);
+        _onboarding = new OnboardingScreen(host, OnOnboarded, () => _appearance, SetAppearance, () => _phoneTheme);
         _tour = new TourScreen(FinishTour);
-        _compose = new ComposeScreen(host, _store, OnPosted, Back, _imageSheet, RequestPhotoPick);
-        _detail = new YapDetailScreen(host, _store, _yapCard, Back, dto => OpenCompose(ComposeScreen.Mode.Reply, dto));
-        _bookmarks = new BookmarksScreen(_store, c => host.GetBookmarksAsync(c), Back);
+        _compose = new ComposeScreen(host, _store, _mediaCache, () => _me, OnPosted, Back, _imageSheet, RequestPhotoPick, _gifs);
+        _detail = new YapDetailScreen(host, _store, _yapCard, _mediaCache, () => _me, Back, OpenMenu,
+            (target, draft) =>
+            {
+                _compose.Open(ComposeScreen.Mode.Reply, target, draft);
+                Navigate(View.Compose);
+            },
+            reply =>
+            {
+                _profile.NotifyPosted(reply);
+                RefreshMe();
+            });
+        _bookmarks = new BookmarksScreen(_store, c => host.GetBookmarksAsync(c), Back, OpenMenu);
         _peerProfile = new PeerProfileScreen(host, _store, _mediaCache, Back, OpenDmChat,
             (profileId, handle) => _reportOverlay.OpenForProfile(profileId, handle),
             ConfirmModerate,
-            (profileId, followers) => OpenFollowList(profileId, followers), OnFollowChanged, OpenDetail);
-        _tagFeed = new TagFeedScreen(host, _store, Back);
+            (profileId, followers) => OpenFollowList(profileId, followers), OnFollowChanged, OpenDetail, _sheet);
+        _tagFeed = new TagFeedScreen(host, _store, Back, OpenMenu);
         _settings = new SettingsScreen(host, _mediaCache, () => _me, me => _me = me, Back,
             (title, body, confirmLabel, danger, onConfirm) =>
                 _confirmOverlay.Open(title, body, confirmLabel, danger, onConfirm),
-            OnProfileDeleted);
-        _messages = new MessagesScreen(host, _dms, _mediaCache, OpenDmChat);
+            OnProfileDeleted, () => _appearance, SetAppearance, () => _phoneTheme);
+        _messages = new MessagesScreen(host, _dms, _mediaCache, OpenDmChat, Back, OpenMenu);
         _dmChat = new DmChatScreen(host, _dms, _mediaCache, _translate, () => _me?.ProfileId, Back, OpenPeerProfile,
-            caps);
+            caps, _gifs);
         host.DmImageRemoved += imageId => _dmChat.OnDmImageRemoved(imageId);
         _dmChat.PickFromPhotos = RequestPhotoPick;
         host.DmReceived += OnDmPush;
@@ -258,6 +288,10 @@ public sealed class YapperApp : IAetherApp, IAppSettings
     private IOsShell? _shell;
     private readonly AetherLove.UI.TranslateUi _translate;
 
+    /// <summary>The one GIF picker every Yapper screen shares; only the visible screen can open it, and the
+    /// app draws it once per frame above the content.</summary>
+    private readonly AetherLove.UI.GifPicker _gifs;
+
     private void OnInboxRead()
     {
         if (_me is { } me)
@@ -269,7 +303,7 @@ public sealed class YapperApp : IAetherApp, IAppSettings
 
     private void OnNotificationPush(YapperNotificationPushDto payload)
     {
-        if (_view == View.Home && _home.NotificationsTabActive)
+        if (_view == View.Activity)
         {
             // The inbox is on screen: absorb the push as already-read (server included), so neither
             // the badges nor the OS notification ever blip.
@@ -378,6 +412,14 @@ public sealed class YapperApp : IAetherApp, IAppSettings
 
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Strings => Localization.AppStrings.Packs;
 
+    /// <summary>The cursor Yapper asked for on its last frame, so a journey can prove a control shows the hand.</summary>
+    public IReadOnlyDictionary<string, string>? DebugState => new Dictionary<string, string>
+    {
+        ["cursor"] = _lastCursor.ToString(),
+    };
+
+    private ImGuiMouseCursor _lastCursor;
+
     public void Open()
     {
     }
@@ -425,25 +467,39 @@ public sealed class YapperApp : IAetherApp, IAppSettings
     public void OnBackground()
     {
         FlushSeen(force: true);
+        if (_appearanceDirty)
+        {
+            FlushAppearance(force: true);
+        }
     }
 
     public void Draw(OsAppContext ctx)
     {
         _shell = ctx.Shell;
+        _phoneTheme = ctx.Theme;
+        YapperTheme.Apply(_appearance, ctx.Theme);
+        var winPos = ImGui.GetWindowPos();
+        YapperTheme.DrawBackground(ImGui.GetWindowDrawList(), winPos, winPos + ImGui.GetWindowSize());
         AetherLove.Emoji.Segments.SegmentText.HighlightHashtags = true;
         AetherLove.Emoji.Segments.SegmentText.OnHashtagClick = OpenTag;
         AetherLove.Emoji.Segments.SegmentText.HighlightMentions = true;
         AetherLove.Emoji.Segments.SegmentText.OnMentionClick = OpenMention;
+        AetherLove.Emoji.Segments.SegmentText.HighlightColor = YapperTheme.U32(YapperTheme.Accent);
+        var font = YapperFonts.Get(YapperText.Body)?.Push();
+        ImGui.PushStyleColor(ImGuiCol.Text, YapperTheme.Ink);
         try
         {
             DrawCore(ctx);
         }
         finally
         {
+            ImGui.PopStyleColor();
+            font?.Dispose();
             AetherLove.Emoji.Segments.SegmentText.HighlightHashtags = false;
             AetherLove.Emoji.Segments.SegmentText.OnHashtagClick = null;
             AetherLove.Emoji.Segments.SegmentText.HighlightMentions = false;
             AetherLove.Emoji.Segments.SegmentText.OnMentionClick = null;
+            AetherLove.Emoji.Segments.SegmentText.HighlightColor = null;
         }
     }
 
@@ -479,11 +535,18 @@ public sealed class YapperApp : IAetherApp, IAppSettings
             Navigate(View.Compose);
         }
 
-        var navH = _view is View.Onboarding or View.Tour or View.Compose ? 0f : Px(56f);
+        if (_me is not null && _view == View.Home && !_appearanceStored && !_colorPromptShown && !_sheet.IsOpen)
+        {
+            _colorPromptShown = true;
+            OpenColorPrompt();
+        }
+
+        var navH = HasBottomNav(_view) ? Px(NavH) : 0f;
         var contentH = ImGui.GetWindowSize().Y - navH;
         ImGui.SetCursorPos(Vector2.Zero);
-        // Home pins its tab bar: every tab body scrolls in its own child, so the host must never scroll.
-        var contentFlags = _view == View.Home
+        // Pinned headers: every screen with a header scrolls its body in its own child, so the host never scrolls.
+        var contentFlags = _view is View.Home or View.Activity or View.Explore or View.Messages or View.Bookmarks or View.Compose or View.Detail
+            or View.TagFeed or View.FollowList
             ? ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse
             : ImGuiWindowFlags.None;
         using (var content = Dalamud.Interface.Utility.Raii.ImRaii.Child(
@@ -536,6 +599,9 @@ public sealed class YapperApp : IAetherApp, IAppSettings
                     case View.Detail:
                         _detail.Draw(ctx);
                         break;
+                    case View.Activity:
+                        _notifications.Draw(ctx);
+                        break;
                 }
                 _entrance.EndFrame();
             }
@@ -543,17 +609,31 @@ public sealed class YapperApp : IAetherApp, IAppSettings
 
         if (navH > 0f)
         {
-            DrawBottomNav(ctx, navH);
+            DrawBottomNav(navH);
         }
+        if (_view == View.Home)
+        {
+            DrawYapButton(navH);
+        }
+        _sheet.Draw();
         _reportOverlay.Draw(ctx);
         _confirmOverlay.Draw(ctx);
         _translate.DrawConsentOverlay(ImGui.GetWindowPos(), ImGui.GetWindowSize());
+        _gifs.Draw(ImGui.GetWindowPos(), ImGui.GetWindowSize());
         _imageSheet.Draw(ctx);
         _mediaViewer.Draw();
         FlushSeen(force: false);
+        FlushAppearance(force: false);
+        _lastCursor = ImGui.GetMouseCursor();
     }
 
-    public IReadOnlyList<string> AcceptedShareTypes => [ShareTypes.Venue, ShareTypes.Levemete, ShareTypes.Party, ShareTypes.Photo];
+    private const float NavH = 68f;
+
+    private static bool HasBottomNav(View view) =>
+        view is not (View.Onboarding or View.Tour or View.Compose or View.Detail or View.DmChat);
+
+    public IReadOnlyList<string> AcceptedShareTypes =>
+        [ShareTypes.Venue, ShareTypes.Levemete, ShareTypes.Party, ShareTypes.Photo, ShareTypes.Poll];
 
     public void OnIntent(OsIntent intent)
     {
@@ -595,6 +675,7 @@ public sealed class YapperApp : IAetherApp, IAppSettings
             {
                 ShareTypes.Venue => YapEmbedKind.Venue,
                 ShareTypes.Levemete => YapEmbedKind.LevemeteAd,
+                ShareTypes.Poll => YapEmbedKind.Poll,
                 _ => YapEmbedKind.None,
             };
             if (kind == YapEmbedKind.None)
@@ -645,6 +726,11 @@ public sealed class YapperApp : IAetherApp, IAppSettings
         {
             _messages.OnShow();
         }
+        if (view == View.Activity)
+        {
+            _notifications.OnShow();
+        }
+        _sheet.Close();
         _backStack.Add(_view);
         if (_backStack.Count > BackStackCap)
         {
@@ -675,7 +761,13 @@ public sealed class YapperApp : IAetherApp, IAppSettings
         {
             RefreshMe();
         }
+        _phoneTheme = ctx.Theme;
+        YapperTheme.Apply(_appearance, ctx.Theme);
         _settings.DrawSettings(ctx, onBack);
+        if (_appearanceDirty)
+        {
+            FlushAppearance(force: false);
+        }
     }
 
     /// <summary>Leaves Yapper after the profile is gone. Everything cached belonged to a profile that no
@@ -695,6 +787,8 @@ public sealed class YapperApp : IAetherApp, IAppSettings
     private void OnOnboarded(YapperMyProfileDto me)
     {
         _me = me;
+        _appearanceDirty = true;
+        FlushAppearance(force: true);
         _ = Task.Run(EnsureDmKeysAsync);
         _view = View.Tour;
         _tour.OnShow();
@@ -712,7 +806,7 @@ public sealed class YapperApp : IAetherApp, IAppSettings
             try
             {
                 var me = await _host.GetMyProfileAsync().ConfigureAwait(false);
-                if (me is not null && _view == View.Home && _home.NotificationsTabActive)
+                if (me is not null && _view == View.Activity)
                 {
                     // The inbox is on screen: a count fetched before the mark-read round trip landed
                     // must never resurrect the badge under the user's nose.
@@ -763,34 +857,17 @@ public sealed class YapperApp : IAetherApp, IAppSettings
         ImGui.TextColored(new Vector4(1f, 1f, 1f, 0.55f), label);
     }
 
-    private void DrawBottomNav(OsAppContext ctx, float navH)
-    {
-        var dl = ImGui.GetWindowDrawList();
-        var winPos = ImGui.GetWindowPos();
-        var winSize = ImGui.GetWindowSize();
-        var barTop = winPos + new Vector2(0f, winSize.Y - navH);
-        dl.AddRectFilled(barTop, winPos + winSize, ImGui.GetColorU32(new Vector4(0.06f, 0.07f, 0.10f, 1f)));
-        dl.AddLine(barTop, barTop + new Vector2(winSize.X, 0f), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.08f)));
-
-        // Notifications live as the third Home tab, so the bar is five slots with the post button centered.
-        var slotW = winSize.X / 5f;
-        DrawNavSlot(ctx, dl, barTop, slotW, 0, FontAwesomeIcon.Home, View.Home, _me?.UnreadNotifications ?? 0);
-        DrawNavSlot(ctx, dl, barTop, slotW, 1, FontAwesomeIcon.Search, View.Explore);
-        DrawPostSlot(ctx, dl, barTop, slotW, navH);
-        DrawNavSlot(ctx, dl, barTop, slotW, 3, FontAwesomeIcon.Envelope, View.Messages, _dms.TotalUnread());
-        DrawNavSlot(ctx, dl, barTop, slotW, 4, FontAwesomeIcon.User, View.Profile);
-    }
-
     /// <summary>Entry from an OS notification tap: the shade runs OnTap instead of opening the app, so
     /// this must bring the app to the foreground itself before switching tabs.</summary>
     internal void OpenNotificationsTab()
     {
         _shell?.OpenApp(Id);
-        _home.OpenNotificationsTab();
-        if (_view != View.Home)
+        if (_view == View.Activity)
         {
-            Navigate(View.Home);
+            _notifications.OnShow();
+            return;
         }
+        Navigate(View.Activity);
     }
 
     /// <summary>Sends the user into the Photos app in pick mode; the picked path comes back via the
@@ -850,44 +927,240 @@ public sealed class YapperApp : IAetherApp, IAppSettings
         _ = Task.Run(() => _host.SetPinAsync(yapId, default));
     }
 
-    private void DrawNavSlot(OsAppContext ctx, ImDrawListPtr dl, Vector2 barTop, float slotW, int index,
-        FontAwesomeIcon icon, View target, int badge = 0)
+    /// <summary>The four-destination bar: an opaque lightly tinted footer with a faint rule, icons over labels, and
+    /// a soft wash behind the current destination's icon.</summary>
+    private void DrawBottomNav(float navH)
     {
-        var navH = Px(56f);
+        var dl = ImGui.GetWindowDrawList();
+        var winPos = ImGui.GetWindowPos();
+        var winSize = ImGui.GetWindowSize();
+        var barTop = winPos + new Vector2(0f, winSize.Y - navH);
+        dl.AddRectFilled(barTop, winPos + winSize, YapperTheme.U32(YapperTheme.Nav));
+        dl.AddLine(barTop, barTop + new Vector2(winSize.X, 0f), YapperTheme.U32(YapperTheme.Separator));
+
+        var slotW = winSize.X / 4f;
+        DrawNavSlot(dl, barTop, slotW, navH, 0, FontAwesomeIcon.Home, "os.yapper_nav_home", View.Home);
+        DrawNavSlot(dl, barTop, slotW, navH, 1, FontAwesomeIcon.Search, "os.yapper_nav_explore", View.Explore);
+        DrawNavSlot(dl, barTop, slotW, navH, 2, FontAwesomeIcon.Envelope, "os.yapper_nav_inbox", View.Messages, _dms.TotalUnread());
+        DrawNavSlot(dl, barTop, slotW, navH, 3, FontAwesomeIcon.User, "os.yapper_nav_you", View.Profile);
+    }
+
+    private void DrawNavSlot(ImDrawListPtr dl, Vector2 barTop, float slotW, float navH, int index,
+        FontAwesomeIcon icon, string labelKey, View target, int badge = 0)
+    {
         var tl = barTop + new Vector2(slotW * index, 0f);
         ImGui.SetCursorScreenPos(tl);
         if (ImGui.InvisibleButton($"##yapNav{index}", new Vector2(slotW, navH)))
         {
-            Navigate(target);
+            GoToDestination(target);
         }
         HandOnHover();
 
         var active = _view == target;
-        var color = active ? ctx.Theme.Accent : new Vector4(1f, 1f, 1f, 0.45f);
-        var center = tl + new Vector2(slotW * 0.5f, navH * 0.5f);
-        AetherLove.UI.IconDraw.AddCentered(dl, icon, Px(19f), center, ImGui.GetColorU32(color));
+        var hovered = ImGui.IsItemHovered();
+        var iconCenter = tl + new Vector2(slotW * 0.5f, Px(24f));
+        if (active)
+        {
+            var wash = new Vector2(Px(22f), Px(14f));
+            dl.AddRectFilled(iconCenter - wash, iconCenter + wash, YapperTheme.U32(YapperTheme.Wash), Px(14f));
+        }
+        var color = active ? YapperTheme.Accent : hovered ? YapperTheme.Ink : YapperTheme.MutedInk;
+        AetherLove.UI.IconDraw.AddCentered(dl, icon, Px(19f), iconCenter, YapperTheme.U32(color));
+        using (YapperFonts.Get(YapperText.Meta)?.Push())
+        {
+            var label = TruncateToWidth(Loc.T(labelKey), slotW - Px(6f));
+            var size = ImGui.CalcTextSize(label);
+            dl.AddText(new Vector2(tl.X + (slotW - size.X) * 0.5f, tl.Y + Px(42f)),
+                YapperTheme.U32(active ? YapperTheme.AuthorInk : YapperTheme.MutedInk), label);
+        }
 
         if (badge > 0)
         {
-            var badgeCenter = center + Px(10f, -9f);
-            dl.AddCircleFilled(badgeCenter, Px(7f), ImGui.GetColorU32(new Vector4(0.90f, 0.22f, 0.30f, 1f)));
+            var badgeCenter = iconCenter + Px(13f, -9f);
             var text = badge > 9 ? "9+" : badge.ToString();
-            var sz = ImGui.CalcTextSize(text);
-            dl.AddText(badgeCenter - sz * 0.5f, 0xFFFFFFFFu, text);
+            using (YapperFonts.Get(YapperText.Meta)?.Push())
+            {
+                var sz = ImGui.CalcTextSize(text);
+                var r = MathF.Max(Px(8f), sz.X * 0.5f + Px(4f));
+                dl.AddCircleFilled(badgeCenter, r, YapperTheme.U32(YapperTheme.Accent));
+                dl.AddText(badgeCenter - sz * 0.5f, YapperTheme.U32(YapperTheme.OnAccent), text);
+            }
         }
     }
 
-    private void DrawPostSlot(OsAppContext ctx, ImDrawListPtr dl, Vector2 barTop, float slotW, float navH)
+    /// <summary>A bottom-bar or menu destination: a fresh start at that screen rather than a push onto whatever was
+    /// open, so the back button inside it returns to where the player came from only one level.</summary>
+    private void GoToDestination(View target)
     {
-        var tl = barTop + new Vector2(slotW * 2f, 0f);
-        var center = tl + new Vector2(slotW * 0.5f, navH * 0.5f);
-        ImGui.SetCursorScreenPos(center - new Vector2(Px(20f), Px(20f)));
-        if (ImGui.InvisibleButton("##yapNavPost", new Vector2(Px(40f), Px(40f))))
+        if (_view == target)
+        {
+            return;
+        }
+        Navigate(target);
+    }
+
+    /// <summary>The floating "+ Yap" pill above the bar on Home.</summary>
+    private void DrawYapButton(float navH)
+    {
+        var winPos = ImGui.GetWindowPos();
+        var winSize = ImGui.GetWindowSize();
+        var label = Loc.T("os.yapper_fab");
+        float textW;
+        using (YapperFonts.Get(YapperText.Control)?.Push())
+        {
+            textW = ImGui.CalcTextSize(label).X;
+        }
+        var size = new Vector2(textW + Px(56f), Px(43f));
+        var tl = new Vector2(winPos.X + winSize.X - Px(16f) - size.X, winPos.Y + winSize.Y - navH - Px(15f) - size.Y);
+        // Its own child, submitted after the feed's, so it draws and takes clicks above the scrolling cards.
+        ImGui.SetCursorScreenPos(tl);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        using var layer = Dalamud.Interface.Utility.Raii.ImRaii.Child("##yapFabLayer", size + Px(0f, 4f), false,
+            ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoBackground);
+        ImGui.PopStyleVar();
+        if (!layer.Success)
+        {
+            return;
+        }
+        var dl = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(tl + Px(0f, 3f), tl + size + Px(0f, 3f), YapperTheme.U32(new Vector4(0f, 0f, 0f, 0.28f)), Px(17f));
+        ImGui.SetCursorScreenPos(tl);
+        if (ImGui.InvisibleButton("##yapFab", size))
         {
             OpenCompose(ComposeScreen.Mode.New, null);
         }
         HandOnHover();
-        dl.AddCircleFilled(center, Px(19f), ImGui.GetColorU32(ctx.Theme.Accent));
-        AetherLove.UI.IconDraw.AddCentered(dl, FontAwesomeIcon.Plus, Px(16f), center, 0xFFFFFFFFu);
+        var fill = ImGui.IsItemHovered() ? Vector4.Lerp(YapperTheme.Accent, Vector4.One, 0.12f) : YapperTheme.Accent;
+        dl.AddRectFilled(tl, tl + size, YapperTheme.U32(fill), Px(17f));
+        var ink = YapperTheme.U32(YapperTheme.OnAccent);
+        AetherLove.UI.IconDraw.AddCentered(dl, FontAwesomeIcon.Plus, Px(14f), tl + new Vector2(Px(24f), size.Y * 0.5f), ink);
+        using (YapperFonts.Get(YapperText.Control)?.Push())
+        {
+            dl.AddText(new Vector2(tl.X + Px(40f), tl.Y + (size.Y - ImGui.GetTextLineHeight()) * 0.5f), ink, label);
+        }
+    }
+
+    /// <summary>The navigation sheet: who is signed in, every destination, the look, and a Write button.</summary>
+    internal void OpenMenu()
+    {
+        _sheet.Open(Loc.T("os.yapper_menu_title"), width =>
+        {
+            if (_me is { } me)
+            {
+                var dl = ImGui.GetWindowDrawList();
+                var tl = ImGui.GetCursorScreenPos();
+                var r = Px(22f);
+                YapperChrome.Avatar(dl, _mediaCache, me.ProfileId, me.Avatar, me.DisplayName, me.EquippedFrameRef,
+                    tl + new Vector2(r, r), r);
+                using (YapperFonts.Get(YapperText.Body)?.Push())
+                {
+                    dl.AddText(tl + new Vector2(r * 2f + Px(12f), Px(2f)), YapperTheme.U32(YapperTheme.AuthorInk),
+                        TruncateToWidth(me.DisplayName, width - r * 2f - Px(12f)));
+                }
+                using (YapperFonts.Get(YapperText.Meta)?.Push())
+                {
+                    dl.AddText(tl + new Vector2(r * 2f + Px(12f), Px(24f)), YapperTheme.U32(YapperTheme.MutedInk),
+                        TruncateToWidth($"@{me.Handle}", width - r * 2f - Px(12f)));
+                }
+                ImGui.Dummy(new Vector2(width, r * 2f + Px(10f)));
+                var lineY = ImGui.GetCursorScreenPos().Y;
+                dl.AddLine(new Vector2(tl.X, lineY), new Vector2(tl.X + width, lineY), YapperTheme.U32(YapperTheme.Separator));
+                ImGui.Dummy(new Vector2(width, Px(8f)));
+            }
+            MenuDestination(width, FontAwesomeIcon.Home, "os.yapper_nav_home", View.Home);
+            MenuDestination(width, FontAwesomeIcon.Search, "os.yapper_nav_explore", View.Explore);
+            MenuDestination(width, FontAwesomeIcon.Bell, "os.yapper_activity_title", View.Activity);
+            MenuDestination(width, FontAwesomeIcon.Envelope, "os.yapper_nav_inbox", View.Messages);
+            MenuDestination(width, FontAwesomeIcon.User, "os.yapper_menu_profile", View.Profile);
+            MenuDestination(width, FontAwesomeIcon.Bookmark, "os.yapper_bookmarks_title", View.Bookmarks);
+            MenuDestination(width, FontAwesomeIcon.Cog, "os.yapper_menu_settings", View.Settings);
+            if (YapperChrome.SheetRow("##yapMenuLook", FontAwesomeIcon.Circle, Loc.T("os.yapper_menu_appearance"), width,
+                    iconColor: YapperTheme.Accent))
+            {
+                OpenAppearance();
+            }
+            ImGui.Dummy(new Vector2(width, Px(10f)));
+            if (YapperChrome.PrimaryButton("##yapMenuWrite", Loc.T("os.yapper_menu_write"), new Vector2(width, Px(44f))))
+            {
+                _sheet.Close();
+                OpenCompose(ComposeScreen.Mode.New, null);
+            }
+        });
+    }
+
+    private void MenuDestination(float width, FontAwesomeIcon icon, string labelKey, View target)
+    {
+        if (YapperChrome.SheetRow($"##yapMenu{target}", icon, Loc.T(labelKey), width, active: _view == target))
+        {
+            _sheet.Close();
+            GoToDestination(target);
+        }
+    }
+
+    /// <summary>The profile's Edit button: settings, opened straight on the profile editor.</summary>
+    private void OpenEditProfile()
+    {
+        Navigate(View.Settings);
+        _settings.OpenProfilePage();
+    }
+
+    /// <summary>The "Make it yours" sheet. Changes show at once; Done or closing the sheet keeps them.</summary>
+    internal void OpenAppearance() => OpenAppearanceSheet(Loc.T("os.yapper_appearance_title"), null);
+
+    /// <summary>The one-time color pick for a player who set up Yapper before colors existed.</summary>
+    private void OpenColorPrompt() => OpenAppearanceSheet(Loc.T("os.yapper_pick_color_title"), Loc.T("os.yapper_pick_color_body"));
+
+    private void OpenAppearanceSheet(string title, string? intro)
+    {
+        _sheet.Open(title, width =>
+        {
+            if (intro is not null)
+            {
+                using (YapperFonts.Get(YapperText.Support)?.Push())
+                {
+                    ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
+                    ImGui.TextColored(YapperTheme.MutedInk, intro);
+                    ImGui.PopTextWrapPos();
+                }
+                ImGui.Dummy(new Vector2(width, Px(8f)));
+            }
+            var next = _appearanceUi.Draw("yapLook", width, _appearance, _phoneTheme);
+            SetAppearance(next);
+            ImGui.Dummy(new Vector2(width, Px(6f)));
+            if (YapperChrome.PrimaryButton("##yapLookDone", Loc.T("os.yapper_appearance_done"), new Vector2(width, Px(44f))))
+            {
+                _sheet.Close();
+            }
+        }, () => FlushAppearance(force: true));
+    }
+
+    private OsTheme _phoneTheme;
+
+    /// <summary>Applies a look at once; the write to storage waits until the player pauses, so a slider drag is
+    /// not a file write per frame.</summary>
+    internal void SetAppearance(YapperAppearance look)
+    {
+        if (look == _appearance)
+        {
+            return;
+        }
+        _appearance = look;
+        _appearanceDirty = true;
+        _appearanceChangedAt = ImGui.GetTime();
+    }
+
+    private void FlushAppearance(bool force)
+    {
+        if (!force && (!_appearanceDirty || ImGui.GetTime() - _appearanceChangedAt < 0.6))
+        {
+            return;
+        }
+        if (!_appearanceDirty && _appearanceStored)
+        {
+            return;
+        }
+        _appearanceDirty = false;
+        _appearanceStored = true;
+        _storage.Set(YapperAppearance.StorageKey, _appearance);
     }
 }

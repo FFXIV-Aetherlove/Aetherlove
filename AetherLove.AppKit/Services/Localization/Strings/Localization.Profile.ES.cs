@@ -65,12 +65,12 @@ internal static class ProfileEs
         ["profile.stat_loves_you"] = "te quieren",
         ["profile.stat_matches"] = "Matches",
         ["profile.stat_match_rate"] = "% de match",
-        ["profile.back_to_my"] = "← Volver",
+        ["profile.back_to_my"] = "Volver",
 
         ["profile.load_profile_failed"] = "No se pudo cargar tu perfil: {0}",
         ["profile.retry"] = "Reintentar",
         ["profile.saving"] = "Guardando…",
-        ["profile.saved"] = "Guardado  ✓",
+        ["profile.saved"] = "Guardado",
         ["profile.save_changes"] = "Guardar cambios",
 
         ["profile.heading_character"] = "Personaje",
@@ -122,7 +122,7 @@ internal static class ProfileEs
 
         ["profile.new_photo_ready"] = "Foto nueva lista, aún sin guardar.",
         ["profile.change_photo"] = "Cambiar foto",
-        ["profile.profile_picture_set"] = "Foto de perfil: Establecida  ✓",
+        ["profile.profile_picture_set"] = "Foto de perfil: Establecida",
         ["profile.no_profile_picture"] = "No hay foto de perfil establecida.",
         ["profile.upload_avatar"] = "Subir avatar…",
 
@@ -137,7 +137,7 @@ internal static class ProfileEs
         ["profile.sfw_mismatch_warning"] = "Nuestro sistema revisa cada foto. Si marcas como SFW una foto NSFW, la retenemos para moderación. También podemos suspender tu cuenta.",
         ["profile.photo_ready"] = "Foto lista, aún sin guardar.",
         ["profile.replace"] = "Reemplazar",
-        ["profile.photo_set"] = "Foto establecida  ✓",
+        ["profile.photo_set"] = "Foto establecida",
         ["profile.currently_nsfw"] = "Actualmente: NSFW",
         ["profile.currently_sfw"] = "Actualmente: SFW",
         ["profile.remove"] = "Eliminar",
@@ -234,5 +234,8 @@ internal static class ProfileEs
         ["profile.move_right"] = "Mover a la derecha",
         ["profile.move_blocked_nsfw"] = "La foto principal debe ser SFW. No puedes mover una foto NSFW ahí.",
         ["profile.move_blocked_unsaved"] = "Guarda primero tus cambios. Después puedes mover las fotos.",
+
+        // added after update 2.8.0.0
+        ["profile.favourite_book"] = "Libro favorito",
     };
 }

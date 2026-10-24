@@ -115,6 +115,7 @@ public sealed class AssetSyncService : IDisposable
         _library = library;
         _signal = signal;
         _library.MigrateLegacyMusic();
+        _library.MigrateLegacyAetherlingFolder();
         _local = _library.ReadLocalManifest();
     }
 

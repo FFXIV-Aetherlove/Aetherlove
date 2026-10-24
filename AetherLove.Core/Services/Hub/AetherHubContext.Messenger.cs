@@ -88,6 +88,15 @@ public sealed partial class AetherHubContext
         catch (HubException ex) when (RateLimitException.TryParse(ex) is { } rl) { throw rl; }
     }
 
+    public async Task<MessengerMessageDto> SendMessengerGifAsync(SendMessengerGifRequest req, CancellationToken ct = default)
+    {
+        try
+        {
+            return await (await ConnAsync(ct)).InvokeAsync<MessengerMessageDto>("SendMessengerGifAsync", req, ct).ConfigureAwait(false);
+        }
+        catch (HubException ex) when (RateLimitException.TryParse(ex) is { } rl) { throw rl; }
+    }
+
     public async Task<byte[]?> GetMessengerImageAsync(Guid imageId, CancellationToken ct = default) =>
         await (await ConnAsync(ct)).InvokeAsync<byte[]?>("GetMessengerImageAsync", imageId, ct).ConfigureAwait(false);
 

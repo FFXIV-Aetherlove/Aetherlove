@@ -66,6 +66,11 @@ public partial class ChatScreen
             ImGui.CloseCurrentPopup();
             BeginSelfie();
         }
+        if (_gifPicker.Available && DrawIconMenuItem(FontAwesomeIcon.Film, Loc.T("gif.attach")))
+        {
+            ImGui.CloseCurrentPopup();
+            _gifPicker.Open((item, _) => SendGif(item));
+        }
         if (DrawIconMenuItem(FontAwesomeIcon.CommentDots, Loc.T("chat.menu_invite_messenger"),
                 enabled: _messengerStore.Sync?.MyCode is { Length: > 0 }))
         {
@@ -75,6 +80,7 @@ public partial class ChatScreen
                 _pendingShareSend = MessengerShare.Compose(myCode);
             }
         }
+        ClosePopupUpward("##chatAttach");
         ImGui.EndPopup();
     }
 
@@ -355,12 +361,15 @@ public partial class ChatScreen
         return Loc.T("chat.image_err_generic");
     }
 
-    private Vector2 ImageThumbSize(ChatImageDto img, float windowWidth)
+    private Vector2 ImageThumbSize(ChatImageDto img, float windowWidth) =>
+        ThumbSize(img.Width, img.Height, windowWidth);
+
+    private static Vector2 ThumbSize(int width, int height, float windowWidth)
     {
         var maxW = windowWidth * 0.58f;
         var maxH = Px(ImageBubbleMaxH);
-        float w = img.Width > 0 ? img.Width : 4;
-        float h = img.Height > 0 ? img.Height : 3;
+        float w = width > 0 ? width : 4;
+        float h = height > 0 ? height : 3;
         var scale = MathF.Min(maxW / w, maxH / h);
         return new Vector2(MathF.Max(Px(80f), w * scale), MathF.Max(Px(60f), h * scale));
     }

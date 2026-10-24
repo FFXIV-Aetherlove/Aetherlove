@@ -48,6 +48,9 @@ public static class YapperLimits
     public const int NotificationsPageSize = 50;
     public const int SearchPageSize = 20;
 
+    /// <summary>How deep sorted search pages; an offset past this returns an empty last page.</summary>
+    public const int SearchMaxOffset = 200;
+
     public const int DmPageSize = 40;
 
     /// <summary>Server-side sanity cap on one DM's ciphertext (the 3,000-char supporter limit encrypts

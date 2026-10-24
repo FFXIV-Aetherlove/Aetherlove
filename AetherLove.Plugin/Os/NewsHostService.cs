@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using AetherLove.Services.Auth;
 using AetherLove.Services.Hub;
 using AetherLove.Shared.News;
+using AetherLove.Shared.Polls;
+using AetherLove.Widgets;
 using AetherOS.Apps.News;
 
 namespace AetherLove.Os;
@@ -72,4 +74,13 @@ public sealed class NewsHostService : INewsHost
     public IReadOnlyList<NewsSummaryDto> KnownNews => _bootstrap.LastConnection?.UnseenNews ?? [];
 
     public int UnreadCount => _bootstrap.LastConnection?.UnseenNews.Length ?? 0;
+
+    public Task<PollDto?> GetPollAsync(Guid pollId, CancellationToken ct = default) =>
+        _hub.GetPollAsync(pollId, PollLanguage.Current, ct);
+
+    public Task<PollDto> VotePollAsync(Guid pollId, Guid[] optionIds, CancellationToken ct = default) =>
+        _hub.VotePollAsync(pollId, optionIds, PollLanguage.Current, ct);
+
+    public Task<PollDto> SetPollCommentAsync(Guid pollId, string? text, CancellationToken ct = default) =>
+        _hub.SetPollCommentAsync(pollId, text, PollLanguage.Current, ct);
 }

@@ -995,65 +995,17 @@ public partial class MyVenuesScreen
         {
             return;
         }
-        var windowPos = ImGui.GetWindowPos();
-        var windowSize = ImGui.GetWindowSize();
-        var dl = ImGui.GetWindowDrawList();
-        dl.AddRectFilled(windowPos, windowPos + windowSize,
-            ImGui.ColorConvertFloat4ToU32(new Vector4(0f, 0f, 0f, 0.55f)));
-
-        ImGui.SetCursorScreenPos(windowPos);
-        if (ImGui.InvisibleButton("##delVenueScrim", windowSize))
+        var answer = DrawDangerConfirm("placesDelVenue", ref _confirmPanelHeight, Px(190f), Px(280f),
+            Loc.T("places.delete_venue_title"), Loc.T("places.delete_venue_body", _editName), Loc.T("places.delete_venue"));
+        if (answer is null)
         {
-            _confirmDeleteVenue = false;
+            return;
         }
-
-        var w = Px(280f);
-        var pad = Px(16f, 16f);
-        var h = _confirmPanelHeight > 0f ? _confirmPanelHeight : Px(190f);
-        var panelPos = windowPos + (windowSize - new Vector2(w, h)) * 0.5f;
-
-        ImGui.SetCursorScreenPos(panelPos);
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, new Vector4(0.11f, 0.10f, 0.13f, 1f));
-        ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.32f, 0.30f, 0.38f, 0.65f));
-        ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, Px(12f));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, pad);
-        using (var child = ImRaii.Child("##delVenuePanel", new Vector2(w, h), true,
-                   ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.AlwaysUseWindowPadding))
+        _confirmDeleteVenue = false;
+        if (answer == true)
         {
-            if (child.Success)
-            {
-                var innerW = ImGui.GetContentRegionAvail().X;
-                ImGui.PushTextWrapPos(innerW);
-                ModalUi.Header(innerW, FontAwesomeIcon.Trash,
-                    Loc.T("places.delete_venue_title"), UiColors.Danger);
-                ImGui.TextColored(UiColors.Body, Loc.T("places.delete_venue_body", _editName));
-                ImGui.Spacing();
-                ImGui.Spacing();
-                var btnW = (innerW - Px(8f)) * 0.5f;
-                PushThemeButton(ThemeService.Current);
-                ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, Px(8f));
-                if (ImGui.Button(Loc.T("common.cancel"), new Vector2(btnW, Px(30f))))
-                {
-                    _confirmDeleteVenue = false;
-                }
-                ImGui.PopStyleVar();
-                PopThemeButton();
-                ImGui.SameLine(0f, Px(8f));
-                PushDangerButton();
-                ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, Px(8f));
-                if (ImGui.Button(Loc.T("places.delete_venue"), new Vector2(btnW, Px(30f))))
-                {
-                    _confirmDeleteVenue = false;
-                    DeleteVenue();
-                }
-                ImGui.PopStyleVar();
-                ImGui.PopStyleColor(3);
-                ImGui.PopTextWrapPos();
-                _confirmPanelHeight = ImGui.GetCursorPosY() + pad.Y;
-            }
+            DeleteVenue();
         }
-        ImGui.PopStyleVar(2);
-        ImGui.PopStyleColor(2);
     }
 
     private void DeleteVenue()

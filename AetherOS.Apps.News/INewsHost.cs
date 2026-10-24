@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using AetherLove.Shared.News;
+using AetherLove.Shared.Polls;
 
 namespace AetherOS.Apps.News;
 
@@ -28,4 +29,11 @@ public interface INewsHost
 
     /// <summary>Server-side unseen count; drives the tile badge.</summary>
     int UnreadCount { get; }
+
+    /// <summary>The poll a poll announcement carries, resolved for this player; null when it is gone or hidden.</summary>
+    Task<PollDto?> GetPollAsync(Guid pollId, CancellationToken ct = default);
+
+    Task<PollDto> VotePollAsync(Guid pollId, Guid[] optionIds, CancellationToken ct = default);
+
+    Task<PollDto> SetPollCommentAsync(Guid pollId, string? text, CancellationToken ct = default);
 }

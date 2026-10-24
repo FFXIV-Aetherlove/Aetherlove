@@ -154,6 +154,9 @@ public sealed partial class AetherHubContext
     public async Task SetYapLikeAsync(Guid yapId, bool liked, CancellationToken ct = default) =>
         await (await ConnAsync(ct)).InvokeAsync("SetYapLikeAsync", yapId, liked, ct).ConfigureAwait(false);
 
+    public async Task SetYapReactionAsync(Guid yapId, YapReactionKind kind, CancellationToken ct = default) =>
+        await (await ConnAsync(ct)).InvokeAsync("SetYapReactionAsync", yapId, kind, ct).ConfigureAwait(false);
+
     public async Task SetYapBookmarkAsync(Guid yapId, bool bookmarked, CancellationToken ct = default) =>
         await (await ConnAsync(ct)).InvokeAsync("SetYapBookmarkAsync", yapId, bookmarked, ct).ConfigureAwait(false);
 
@@ -197,6 +200,10 @@ public sealed partial class AetherHubContext
     public async Task<YapperNotificationPageDto> GetYapperNotificationsAsync(DateTimeOffset? cursor, CancellationToken ct = default) =>
         await (await ConnAsync(ct)).InvokeAsync<YapperNotificationPageDto>("GetYapperNotificationsAsync", cursor, ct).ConfigureAwait(false);
 
+    public async Task<YapperNotificationPageDto> GetYapperNotificationsByKindAsync(DateTimeOffset? cursor,
+        YapperNotificationKind[] kinds, CancellationToken ct = default) =>
+        await (await ConnAsync(ct)).InvokeAsync<YapperNotificationPageDto>("GetYapperNotificationsByKindAsync", cursor, kinds, ct).ConfigureAwait(false);
+
     public async Task MarkYapperNotificationsReadAsync(CancellationToken ct = default) =>
         await (await ConnAsync(ct)).InvokeAsync("MarkYapperNotificationsReadAsync", ct).ConfigureAwait(false);
 
@@ -205,6 +212,9 @@ public sealed partial class AetherHubContext
 
     public async Task<YapPageDto> SearchYapsAsync(string query, DateTimeOffset? cursor, CancellationToken ct = default) =>
         await (await ConnAsync(ct)).InvokeAsync<YapPageDto>("SearchYapsAsync", query, cursor, ct).ConfigureAwait(false);
+
+    public async Task<YapSearchPageDto> SearchYapsSortedAsync(string query, YapSearchSort sort, int offset, CancellationToken ct = default) =>
+        await (await ConnAsync(ct)).InvokeAsync<YapSearchPageDto>("SearchYapsSortedAsync", query, sort, offset, ct).ConfigureAwait(false);
 
     public async Task<YapperKeyBundleDto?> GetYapperDmKeysAsync(CancellationToken ct = default) =>
         await (await ConnAsync(ct)).InvokeAsync<YapperKeyBundleDto?>("GetYapperDmKeysAsync", ct).ConfigureAwait(false);
@@ -241,6 +251,10 @@ public sealed partial class AetherHubContext
 
     public async Task<YapperDmMessageDto> SendYapperDmImageAsync(SendYapperDmImageRequest req, CancellationToken ct = default) =>
         await (await ConnAsync(ct)).InvokeAsync<YapperDmMessageDto>("SendYapperDmImageAsync", req, ct)
+            .ConfigureAwait(false);
+
+    public async Task<YapperDmMessageDto> SendYapperDmGifAsync(SendYapperDmGifRequest req, CancellationToken ct = default) =>
+        await (await ConnAsync(ct)).InvokeAsync<YapperDmMessageDto>("SendYapperDmGifAsync", req, ct)
             .ConfigureAwait(false);
 
     public async Task<byte[]?> GetYapperDmImageAsync(Guid imageId, CancellationToken ct = default) =>

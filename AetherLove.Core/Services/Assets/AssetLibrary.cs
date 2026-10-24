@@ -28,6 +28,7 @@ public sealed class AssetLibrary : IAssetStore, IAssetSource
     private const string ScratchZipSuffix = ".zip.part";
     private const string ScratchHashSuffix = ".zip.sha256";
     private const string LegacyMusicFolder = "BGM";
+    private const string LegacyAetherlingFolder = "unknown";
     private const int FileBuffer = 64 * 1024;
 
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -77,7 +78,7 @@ public sealed class AssetLibrary : IAssetStore, IAssetSource
 
     /// <summary>Whether the folder a files pack is derived from holds anything: a top-level folder keeps its
     /// own name (<c>racing-cards</c> is <c>racing-cards/</c>), and a split pack's hyphen is the separator
-    /// (<c>unknown-racer</c> is <c>unknown/racer</c>).</summary>
+    /// (<c>aetherling-racer</c> is <c>aetherling/racer</c>).</summary>
     public bool HasPackFolder(string pack)
     {
         if (!AssetManifest.IsValidPackName(pack))
@@ -170,6 +171,33 @@ public sealed class AssetLibrary : IAssetStore, IAssetSource
         catch (Exception ex)
         {
             _log.Warning(ex, "[Assets] The old music folder could not be moved; the tracks download again.");
+        }
+    }
+
+    /// <summary>Renames the pre-2.8 <c>unknown</c> pack folder to <c>aetherling</c> once. The name was there
+    /// to keep the pet's name out of a public folder listing and the reason is gone; without the rename a
+    /// returning player fetches every creature sheet, accessory, game icon and racing asset again, and the
+    /// old folder is left behind for good, since nothing prunes a folder the manifest no longer names.</summary>
+    public void MigrateLegacyAetherlingFolder()
+    {
+        var legacy = Path.Combine(Root, LegacyAetherlingFolder);
+        var target = MediaPaths.Downloaded(MediaPaths.Aetherling);
+        if (!Directory.Exists(legacy) || Directory.Exists(target))
+        {
+            return;
+        }
+        try
+        {
+            Directory.Move(legacy, target);
+            // The stored manifest still names the old packs, and the plan is built from it whenever it
+            // parses. Dropping it sends the next check down the scan path, which hashes what is on disk
+            // and keeps every file the rename just carried over.
+            File.Delete(ManifestPath);
+            _log.Information("[Assets] Renamed the old 'unknown' pack folder to 'aetherling'.");
+        }
+        catch (Exception ex)
+        {
+            _log.Warning(ex, "[Assets] The old 'unknown' folder could not be renamed; its packs download again.");
         }
     }
 

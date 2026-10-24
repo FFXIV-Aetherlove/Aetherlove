@@ -53,6 +53,7 @@ public sealed partial class MessengerApp
     private MessengerStorageDto? _storage;
 
     private const float ImageBubbleMaxH = 240f;
+    private const float ImageBubbleMaxWidthFraction = 0.58f;
 
     internal bool ImageOverlayActive => _pendingImagePath is not null || _viewerImageId != Guid.Empty
         || _imageReportId != Guid.Empty || _dataLimitsOpen;
@@ -198,6 +199,8 @@ public sealed partial class MessengerApp
         var supporter = _storage?.IsSupporter ?? false;
         DrawCenteredPanel(contentTL, contentSize, Loc.T("os.msgr_image_send_title"), Px(380f), innerW =>
         {
+            // A panel taller than the phone grows a scrollbar, which the width handed in does not leave room for.
+            innerW = MathF.Min(innerW, ImGui.GetContentRegionAvail().X);
             var dl = ImGui.GetWindowDrawList();
 
             // Cropped preview (only the region the server will keep, not the whole source image).
@@ -478,11 +481,16 @@ public sealed partial class MessengerApp
     }
 
     private Vector2 ImageThumbSize(MessengerImageDto img, float windowWidth)
+        => ThumbSize(img.Width, img.Height, windowWidth);
+
+    /// <summary>The in-bubble size of a picture or GIF of <paramref name="width"/> x <paramref name="height"/>
+    /// pixels, fitted inside the image bubble's maximum and never smaller than its minimum.</summary>
+    private Vector2 ThumbSize(int width, int height, float windowWidth)
     {
-        var maxW = windowWidth * 0.58f;
+        var maxW = windowWidth * ImageBubbleMaxWidthFraction;
         var maxH = Px(ImageBubbleMaxH);
-        float w = img.Width > 0 ? img.Width : 4;
-        float h = img.Height > 0 ? img.Height : 3;
+        float w = width > 0 ? width : 4;
+        float h = height > 0 ? height : 3;
         var scale = MathF.Min(maxW / w, maxH / h);
         return new Vector2(MathF.Max(Px(80f), w * scale), MathF.Max(Px(60f), h * scale));
     }

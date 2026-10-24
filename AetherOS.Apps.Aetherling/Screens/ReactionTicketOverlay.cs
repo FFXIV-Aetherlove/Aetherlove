@@ -23,10 +23,26 @@ internal sealed class ReactionTicketOverlay(IAetherlingHost host, PetRuntime pet
     /// <summary>Earned-reaction cards live at this plus the element, matching the server's own base.</summary>
     public const short SlotBase = 10;
 
-    /// <summary>And the two earned-shell milestones, one slot range each, same shape.</summary>
+    /// <summary>And the three earned-shell milestones, one slot range each, same shape.</summary>
     public const short ShellSlotBase = 20;
 
     public const short ShellSlot2Base = 30;
+
+    public const short ShellSlot3Base = 40;
+
+    public const short ShellSlot4Base = 50;
+
+    /// <summary>The shared kit's one slot: it belongs to no element, so it has no range.</summary>
+    public const short SharedFormSlot = 60;
+
+    /// <summary>The slot base of shell milestone 1, 2, 3 or 4.</summary>
+    public static short ShellSlotBaseFor(int ordinal) => ordinal switch
+    {
+        1 => ShellSlotBase,
+        2 => ShellSlot2Base,
+        3 => ShellSlot3Base,
+        _ => ShellSlot4Base,
+    };
 
     private readonly LineCanvas _preview = new();
     private ScratchCard? _card;
@@ -50,13 +66,15 @@ internal sealed class ReactionTicketOverlay(IAetherlingHost host, PetRuntime pet
     /// so its ticket ends in the wardrobe with the form already worn.</summary>
     public event Action<string>? WearRequested;
 
-    /// <summary>The element a ticket's slot stands for, whichever of the three ranges it sits in, or
+    /// <summary>The element a ticket's slot stands for, whichever of the five ranges it sits in, or
     /// None when the slot is not an earned ticket at all.</summary>
     public static AetherlingElement ElementFor(short slot) => slot switch
     {
         > SlotBase and <= SlotBase + (short)AetherlingElement.Water => (AetherlingElement)(slot - SlotBase),
         > ShellSlotBase and <= ShellSlotBase + (short)AetherlingElement.Water => (AetherlingElement)(slot - ShellSlotBase),
         > ShellSlot2Base and <= ShellSlot2Base + (short)AetherlingElement.Water => (AetherlingElement)(slot - ShellSlot2Base),
+        > ShellSlot3Base and <= ShellSlot3Base + (short)AetherlingElement.Water => (AetherlingElement)(slot - ShellSlot3Base),
+        > ShellSlot4Base and <= ShellSlot4Base + (short)AetherlingElement.Water => (AetherlingElement)(slot - ShellSlot4Base),
         _ => AetherlingElement.None,
     };
 

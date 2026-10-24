@@ -150,10 +150,29 @@ public sealed record YapDto(
     bool Handicapped,
     bool RemovedByModeration = false,
     YapDto? InReplyTo = null,
-    bool BlockedAuthor = false);
+    bool BlockedAuthor = false,
+    Gifs.GifRefDto? Gif = null,
+    YapReactionCountDto[]? Reactions = null,
+    YapReactionKind MyReaction = YapReactionKind.None);
+
+/// <summary>How many viewers gave a yap one reaction kind. Only kinds with a count above zero are sent,
+/// most given first.</summary>
+[MessagePackObject(keyAsPropertyName: true)]
+public sealed record YapReactionCountDto(
+    YapReactionKind Kind,
+    int Count);
+
+/// <summary>An offset page of search matches in the requested order; <see cref="HasMore"/> is false on the
+/// last page.</summary>
+[MessagePackObject(keyAsPropertyName: true)]
+public sealed record YapSearchPageDto(
+    YapDto[] Yaps,
+    bool HasMore);
 
 /// <summary>The compose payload. Images ride inline; the whole post is rejected if any image fails
-/// moderation. A plain repost carries no text; a quote is a repost with text.</summary>
+/// moderation. A plain repost carries no text; a quote is a repost with text. A <see cref="Gif"/> rides alone:
+/// no images and no embed beside it. A <see cref="Poll"/> is the player's own poll on a new post with text,
+/// also alone.</summary>
 [MessagePackObject(keyAsPropertyName: true)]
 public sealed record YapCreateDto(
     YapKind Kind,
@@ -164,7 +183,9 @@ public sealed record YapCreateDto(
     bool HasContentWarning,
     PhotoUploadDto[]? Images,
     YapEmbedKind EmbedKind = YapEmbedKind.None,
-    Guid? EmbedId = null);
+    Guid? EmbedId = null,
+    Gifs.GifRefDto? Gif = null,
+    Polls.YapPollDraftDto? Poll = null);
 
 /// <summary>A keyset page of yaps; <see cref="NextCursor"/> is null on the last page.</summary>
 [MessagePackObject(keyAsPropertyName: true)]
@@ -238,7 +259,8 @@ public sealed record YapperDmMessageDto(
     YapperDmReactionsDto[]? Reactions = null,
     DateTimeOffset? PinnedAtUtc = null,
     DateTimeOffset? DeletedAtUtc = null,
-    YapperDmImageDto? Image = null);
+    YapperDmImageDto? Image = null,
+    Gifs.GifRefDto? Gif = null);
 
 /// <summary>A picture attached to a DM. The bytes are NOT end-to-end encrypted, unlike the message beside
 /// them: they are screened for CSAM before they are stored and can be reported afterwards, and neither is
@@ -261,6 +283,13 @@ public sealed record SendYapperDmImageRequest(
     byte[]? CaptionNonce = null,
     bool FromCamera = false,
     int ExpiryHours = 72,
+    Guid? ReplyToMessageId = null);
+
+/// <summary>Sends a Klipy GIF by reference; the server checks the URL against <see cref="Gifs.GifRules"/>.</summary>
+[MessagePackObject(keyAsPropertyName: true)]
+public sealed record SendYapperDmGifRequest(
+    Guid PeerProfileId,
+    Gifs.GifRefDto Gif,
     Guid? ReplyToMessageId = null);
 
 /// <summary>Push to both sides when a picture leaves: sender delete or moderator removal. The expiry sweep

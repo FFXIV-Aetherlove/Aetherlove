@@ -27,6 +27,14 @@ public sealed record SendChatImageRequest(
     int ExpiryHours = 72,
     Guid? ReplyToMessageId = null);
 
+/// <summary>Sends a Klipy GIF by reference. Unlike an image this is not a personal photo, so the camera-only
+/// rule does not apply; the server checks the URL against <see cref="Gifs.GifRules"/>.</summary>
+[MessagePackObject(keyAsPropertyName: true)]
+public sealed record SendChatGifRequest(
+    Guid PeerProfileId,
+    Gifs.GifRefDto Gif,
+    Guid? ReplyToMessageId = null);
+
 /// <summary>Push to both peers when an image leaves: owner delete or moderator removal. The expiry sweep
 /// stays silent, because clients expire an image on their own clock.</summary>
 [MessagePackObject(keyAsPropertyName: true)]

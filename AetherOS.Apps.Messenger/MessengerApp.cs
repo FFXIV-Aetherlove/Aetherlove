@@ -72,6 +72,7 @@ public sealed partial class MessengerApp : IAetherApp, IAppSettings
 
     private IOsShell? _shell;
     private readonly AetherLove.UI.TranslateUi _translate;
+    private readonly AetherLove.UI.GifPicker _gifPicker;
     private long _translateVersion;
     private View _view = View.List;
     private Overlay _overlay = Overlay.None;
@@ -105,6 +106,8 @@ public sealed partial class MessengerApp : IAetherApp, IAppSettings
         _caps = caps;
         _translate = new AetherLove.UI.TranslateUi("messenger", caps.Translation,
             () => _shell?.SendIntent("settings", OsIntents.CreateReturn(OsIntents.OpenTranslationSettings, Id)));
+        _gifPicker = new AetherLove.UI.GifPicker(caps.Gifs,
+            () => _shell?.SendIntent("settings", OsIntents.CreateReturn(OsIntents.OpenGifSettings, Id)));
         _store = store;
         _sync = sync;
         _crypto = crypto;
@@ -269,6 +272,10 @@ public sealed partial class MessengerApp : IAetherApp, IAppSettings
         DrawImageReportOverlay(contentTL, contentSize);
         DrawDataLimitsOverlay(contentTL, contentSize);
         _translate.DrawConsentOverlay(ImGui.GetWindowPos(), ImGui.GetWindowSize());
+        if (_view == View.Chat)
+        {
+            _gifPicker.Draw(ImGui.GetWindowPos(), ImGui.GetWindowSize());
+        }
         DrawImageViewer();
     }
 

@@ -449,6 +449,7 @@ public class ProfileScreen
                 DrawFavoriteMovie(winSize.X, dl);
                 DrawFavoriteAnime(winSize.X, dl);
                 DrawFavoriteFFCharacter(winSize.X, dl);
+                DrawFavoriteBook(winSize.X, dl);
                 // Play-times are stored in the owner's timezone; re-base peer views into the viewer's clock.
                 var weekdayMask = _profile.WeekdayHoursMask;
                 var weekendMask = _profile.WeekendHoursMask;
@@ -1483,6 +1484,18 @@ public class ProfileScreen
         SectionLabel(Loc.T("profile.favourite_ff_character"));
         IconTextRow(FontAwesomeIcon.Star, _profile.FavoriteFFCharacter,
             0xFFFFD700u, dl, winW);
+        SpaceDivide(dl, winW);
+    }
+
+    private void DrawFavoriteBook(float winW, ImDrawListPtr dl)
+    {
+        if (string.IsNullOrEmpty(_profile!.FavoriteBook))
+        {
+            return;
+        }
+        SectionLabel(Loc.T("profile.favourite_book"));
+        IconTextRow(FontAwesomeIcon.Book, _profile.FavoriteBook,
+            ThemeService.Current.AccentU32, dl, winW);
         SpaceDivide(dl, winW);
     }
 

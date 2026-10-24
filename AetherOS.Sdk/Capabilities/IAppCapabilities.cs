@@ -38,6 +38,9 @@ public interface IAppCapabilities
     /// <summary>Per-message text translation (opt-in; see <see cref="ITranslationBridge"/>).</summary>
     ITranslationBridge Translation { get; }
 
+    /// <summary>GIF search and playback through Klipy (opt-in; see <see cref="IGifService"/>).</summary>
+    IGifService Gifs { get; }
+
     /// <summary>Whether the downloaded media packs an app draws from have arrived (see <see cref="IAssetState"/>).</summary>
     IAssetState Assets { get; }
 

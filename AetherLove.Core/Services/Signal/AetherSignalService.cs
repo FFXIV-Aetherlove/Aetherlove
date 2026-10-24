@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using AetherLove.Config;
 using AetherLove.Navigation;
 using AetherLove.Services.Auth;
+using AetherLove.Services.Endpoints;
 using AetherLove.Services.Hangouts;
 using AetherLove.Services.Hub;
 using AetherLove.Services.Localization;
@@ -45,10 +46,12 @@ public sealed class AetherSignalService : IAsyncDisposable
     private readonly SiblingBadgeStore _siblingBadges;
     private readonly ScreenRouter _router;
     private readonly Yapper.YapperNotificationRelay _yapperRelay;
+    private readonly ServerEndpoints _endpoints;
     // Lazy-resolved to break the SessionBootstrapper <-> AetherSignalService ctor cycle.
     private readonly IServiceProvider _services;
 
     private HubConnection? _hub;
+    private Uri? _hubBase;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile int _stateRaw;
     private bool _disposed;
@@ -77,9 +80,11 @@ public sealed class AetherSignalService : IAsyncDisposable
         SiblingBadgeStore siblingBadges,
         ScreenRouter router,
         Yapper.YapperNotificationRelay yapperRelay,
+        ServerEndpoints endpoints,
         IServiceProvider services)
     {
         _yapperRelay = yapperRelay;
+        _endpoints = endpoints;
         _log = log;
         _config = config;
         _tokens = tokens;
@@ -141,11 +146,20 @@ public sealed class AetherSignalService : IAsyncDisposable
                 return;
             }
 
-            _hub ??= BuildHubConnection();
+            if (_hub is not null && _hubBase != _endpoints.Current)
+            {
+                await _hub.DisposeAsync().ConfigureAwait(false);
+                _hub = null;
+            }
+            if (_hub is null)
+            {
+                _hubBase = _endpoints.Current;
+                _hub = BuildHubConnection(_hubBase);
+            }
 
             SetState(SignalConnectionState.Connecting);
             _lastFailureWasUnauthorized = false;
-            await _hub.StartAsync(ct).ConfigureAwait(false);
+            await StartWithFallbackAsync(ct).ConfigureAwait(false);
             AfterConnected();
         }
         catch (OperationCanceledException)
@@ -252,9 +266,59 @@ public sealed class AetherSignalService : IAsyncDisposable
     /// <summary>Driven by the startup WebP-decode probe; null (not yet probed) falls back to JPEG, which always renders.</summary>
     public bool AcceptsWebp() => !_config.ForceJpegImages && (_config.WebpSupported ?? false);
 
-    private HubConnection BuildHubConnection()
+    /// <summary>Starts <see cref="_hub"/>. While the primary host is in use, a start that fails on the route
+    /// is tried once more there, then on a hub rebuilt against the fallback host, which then carries the rest
+    /// of the session. A 401 or a cancellation is never retried here.</summary>
+    private async Task StartWithFallbackAsync(CancellationToken ct)
     {
-        var url = new UriBuilder(new Uri(new Uri(AetherLove.Shared.AetherConstants.ServerBaseUrl), HubPath))
+        if (!_endpoints.CanFallBack)
+        {
+            await _hub!.StartAsync(ct).ConfigureAwait(false);
+            return;
+        }
+
+        for (var attempt = 1; attempt <= 2; attempt++)
+        {
+            try
+            {
+                await StartOnceAsync(_hub!, ct).ConfigureAwait(false);
+                return;
+            }
+            catch (Exception ex) when (ServerEndpoints.IsUnreachable(ex, ct))
+            {
+                _log.Warning("[AetherSignalService] Hub start failed on attempt {Attempt}: {Error}", attempt, ex.Message);
+            }
+            if (!_endpoints.CanFallBack)
+            {
+                break;
+            }
+        }
+
+        await _hub!.DisposeAsync().ConfigureAwait(false);
+        _hubBase = _endpoints.Fallback;
+        _hub = BuildHubConnection(_hubBase);
+        await StartOnceAsync(_hub, ct).ConfigureAwait(false);
+        _log.Information("[AetherSignalService] Primary host unreachable; using the fallback host for this session.");
+        _endpoints.SwitchToFallback();
+    }
+
+    private static async Task StartOnceAsync(HubConnection hub, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(ServerEndpoints.AttemptTimeout);
+        try
+        {
+            await hub.StartAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException($"No hub answer within {ServerEndpoints.AttemptTimeout.TotalSeconds:0}s.");
+        }
+    }
+
+    private HubConnection BuildHubConnection(Uri baseUri)
+    {
+        var url = new UriBuilder(new Uri(baseUri, HubPath))
         {
             Query = $"apiVersion={AetherLove.Shared.ApiVersion.Current}&acceptsWebp={(AcceptsWebp() ? "true" : "false")}",
         }.Uri;
@@ -588,6 +652,13 @@ public sealed class AetherSignalService : IAsyncDisposable
             }
         });
 
+        hub.On<Shared.Polls.PollOutcomePushDto>("PollOutcome", payload =>
+        {
+            _log.Information($"[AetherSignalService] PollOutcome push: {payload.Id}.");
+            PostNewsNotification(payload.NewsId,
+                Loc.T("os.polls_notif_outcome", Widgets.PollLanguage.Text(payload.Question)), preview: false);
+        });
+
         // Staff shouting at everyone at once. No profile routing and no phone-open gate: it is announced to
         // the human, in the game's own chat, whether or not the phone is out.
         hub.On<string>("ServerNotice", text =>
@@ -648,6 +719,15 @@ public sealed class AetherSignalService : IAsyncDisposable
         RegisterEchoHandlers(hub);
         RegisterTogetherHandlers(hub);
 
+        var blackjack = _services.GetRequiredService<Services.VenueGames.BlackjackPushes>();
+        hub.On<Shared.VenueGames.BlackjackTableDto>("BlackjackTable", blackjack.RaiseTable);
+        hub.On<Guid>("BlackjackClosed", blackjack.RaiseClosed);
+        hub.Reconnected += _ =>
+        {
+            blackjack.RaiseReconnected();
+            return Task.CompletedTask;
+        };
+
         return hub;
     }
 
@@ -700,6 +780,14 @@ public sealed class AetherSignalService : IAsyncDisposable
                     {
                         runState.ApplyRun(run);
                     }
+                    if (await hubClient.GetLumiRacePartyRunAsync().ConfigureAwait(false) is { } raceRun)
+                    {
+                        raceRunState.ApplyRun(raceRun);
+                    }
+                    else
+                    {
+                        raceRunState.Clear();
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -707,6 +795,7 @@ public sealed class AetherSignalService : IAsyncDisposable
                     state.ApplyPartyEnded(new Shared.Together.TogetherPartyEndedDto(
                         partyId, Shared.Together.TogetherEndReason.Empty));
                     runState.Clear();
+                    raceRunState.Clear();
                 }
             });
             return Task.CompletedTask;

@@ -838,6 +838,11 @@ public sealed partial class MessengerApp
     private void DrawMessageBubble(OpenChatInfo open, MessengerMessageDto msg, float windowWidth, int slot,
         bool isGroupStart, bool isGroupEnd)
     {
+        if (IsGifMessage(msg))
+        {
+            DrawGifMessage(open, msg, windowWidth, isGroupStart, isGroupEnd);
+            return;
+        }
         if (msg.Image is not null)
         {
             DrawImageMessage(open, msg, windowWidth, isGroupStart, isGroupEnd);
@@ -1026,6 +1031,11 @@ public sealed partial class MessengerApp
     private float EstimateRowHeight(OpenChatInfo open, MessengerMessageDto msg, bool needsDivider,
         bool isGroupStart, bool isGroupEnd, float windowWidth)
     {
+        if (IsGifMessage(msg))
+        {
+            var gifRow = GifRowHeight(open, msg, isGroupStart, isGroupEnd, windowWidth);
+            return gifRow + (needsDivider ? ImGui.GetTextLineHeight() + Px(16f) : 0f);
+        }
         if (msg.Image is not null)
         {
             var imageRow = ImageRowHeight(open, msg, isGroupStart, isGroupEnd, windowWidth);
@@ -1137,7 +1147,9 @@ public sealed partial class MessengerApp
         var author = original.SenderAccountId == _store.MyAccountId
             ? Loc.T("chat.you")
             : SenderName(open, original.SenderAccountId);
-        var raw = Decrypt(original) ?? Loc.T("os.msgr_undecryptable");
+        var raw = IsGifMessage(original)
+            ? Loc.T("gif.preview")
+            : Decrypt(original) ?? Loc.T("os.msgr_undecryptable");
         var body = ParsedMessage.Parse(raw).PlainText.Trim();
         if (body.Length == 0)
         {
@@ -1668,7 +1680,9 @@ public sealed partial class MessengerApp
         }
         foreach (var m in pinned)
         {
-            var raw = Decrypt(m) ?? Loc.T("os.msgr_undecryptable");
+            var raw = IsGifMessage(m)
+                ? Loc.T("gif.preview")
+                : Decrypt(m) ?? Loc.T("os.msgr_undecryptable");
             var preview = ParsedMessage.Parse(raw).PlainText.Trim();
             if (preview.Length == 0)
             {
@@ -2001,6 +2015,7 @@ public sealed partial class MessengerApp
             {
                 ImGui.OpenPopup("##msgrAttachMenu");
             }
+            SharedUiHelpers.OpenPopupUpward("##msgrAttachMenu");
             DrawAttachMenuPopup(open);
         }
         ImGui.SameLine(0, Px(Gap));
@@ -2020,7 +2035,8 @@ public sealed partial class MessengerApp
         }
 
         ImGui.SameLine(0, Px(Gap));
-        if (_reclaimInputFocus)
+        var gifPickerOpen = _gifPicker.IsOpen;
+        if (_reclaimInputFocus && !gifPickerOpen)
         {
             ImGui.SetKeyboardFocusHere();
             _reclaimInputFocus = false;
@@ -2035,7 +2051,7 @@ public sealed partial class MessengerApp
         ArmPasteIfIgnored(textChanged: _inputText != inputBefore);
         ImGui.SameLine(0, Px(Gap));
         var canSend = CanSend(open);
-        if ((ImGui.Button(Loc.T("chat.send"), new Vector2(Px(SendBtn), 0)) || enterPressed)
+        if ((ImGui.Button(Loc.T("chat.send"), new Vector2(Px(SendBtn), 0)) || (enterPressed && !gifPickerOpen))
             && _inputText.Length > 0 && canSend)
         {
             SendCurrentInput(open);
@@ -2224,12 +2240,14 @@ public sealed partial class MessengerApp
         if (ImGui.BeginPopup("##msgrAttachMenu"))
         {
             DrawAttachPhotoMenu(open);
+            DrawAttachGifMenu();
             ImGui.Separator();
             if (DrawIconMenuItem(FontAwesomeIcon.MapMarkerAlt, Loc.T("os.msgr_attach_location")))
             {
                 ImGui.CloseCurrentPopup();
                 AttachLocation(open);
             }
+            SharedUiHelpers.ClosePopupUpward("##msgrAttachMenu");
             ImGui.EndPopup();
         }
     }

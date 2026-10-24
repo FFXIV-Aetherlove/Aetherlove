@@ -37,7 +37,8 @@ public sealed partial class MessengerApp
         string? PeerFrameRef = null,
         // An image with no caption carries no ciphertext at all, which is not the same thing as a message
         // this device cannot open.
-        bool LastWasImage = false);
+        bool LastWasImage = false,
+        bool LastWasGif = false);
 
     private const float ChatRowHeight = 80f;
     private const float CategoryRowHeight = 64f;
@@ -234,13 +235,15 @@ public sealed partial class MessengerApp
                 c.LastMessageAtUtc, c.LastMessageCiphertext, c.LastMessageNonce, 0);
             rows.Add(new ChatRow(c.ContactId, MessengerChatKind.Direct, c.PeerName, c.PeerAvatar,
                 c.PinnedByMe, c.Unread, c.LastMessageAtUtc ?? c.AddedAtUtc, preview, c.LastMessageFromMe,
-                c.LastMessageAtUtc is not null, c.RemovedByPeer, null, c.PeerFrameRef));
+                c.LastMessageAtUtc is not null, c.RemovedByPeer, null, c.PeerFrameRef,
+                LastWasGif: _store.LastMessageWasGif(c.ContactId, c.LastMessageAtUtc)));
         }
         foreach (var g in _store.Groups)
         {
             rows.Add(new ChatRow(g.GroupId, MessengerChatKind.Group, g.Name, g.Avatar,
                 g.PinnedByMe, g.Unread, g.LastMessageAtUtc ?? g.CreatedAtUtc, DecryptGroupPreview(g),
-                g.LastMessageSenderId == _store.MyAccountId, g.LastMessageAtUtc is not null, false, g));
+                g.LastMessageSenderId == _store.MyAccountId, g.LastMessageAtUtc is not null, false, g,
+                LastWasGif: _store.LastMessageWasGif(g.GroupId, g.LastMessageAtUtc)));
         }
         return rows
             .OrderByDescending(r => r.Pinned)
@@ -1287,6 +1290,10 @@ public sealed partial class MessengerApp
     {
         if (row.Preview is not { Length: > 0 } preview)
         {
+            if (row.LastWasGif)
+            {
+                return Loc.T("gif.preview");
+            }
             if (row.LastWasImage)
             {
                 return Loc.T("chat.preview_image");

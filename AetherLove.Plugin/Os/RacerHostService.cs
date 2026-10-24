@@ -57,6 +57,10 @@ public sealed class RacerHostService(
         {
             runState.ApplyRun(run);
         }
+        else
+        {
+            runState.Clear();
+        }
         return run;
     }
 

@@ -42,7 +42,7 @@ public sealed class MarketApp : IAetherApp
         _hub = new HubScreen(data, index, store, alertStore, desk, NavigateTo, OpenItem, OpenSelection);
         _search = new SearchScreen(index, store, BackToHub, OpenItem);
         _detail = new ItemDetailScreen(data, index, store, alertStore, caps.Storage("market"), BackFromDetail);
-        _list = new ItemListScreen(data, index, store, BackToHub, OpenItem);
+        _list = new ItemListScreen(data, index, store, caps.Storage("market"), BackToHub, OpenItem);
         _alerts = new AlertsScreen(alertStore, index, BackToHub, OpenItem);
         _mySales = new MySalesScreen(desk, BackToHub, OpenItem);
         _tour = new TourScreen(FinishTour);

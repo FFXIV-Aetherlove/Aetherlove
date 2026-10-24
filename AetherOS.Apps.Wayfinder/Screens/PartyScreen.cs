@@ -46,6 +46,7 @@ internal sealed class PartyScreen
     private WayfinderVerdict? _myVerdict;
     private double _myVerdictAt;
     private bool _myWorldWrong;
+    private bool _myNoHint;
     private bool _iFound;
     private double _foundAt;
     private string? _selfiePath;
@@ -67,6 +68,7 @@ internal sealed class PartyScreen
         _travelSent = false;
         _myVerdict = null;
         _myWorldWrong = false;
+        _myNoHint = false;
         _iFound = false;
         _selfiePath = null;
         Refresh();
@@ -159,6 +161,7 @@ internal sealed class PartyScreen
         {
             _myVerdict = null;
             _myWorldWrong = false;
+            _myNoHint = false;
             _iFound = false;
             _travelSent = false;
             _selfiePath = null;
@@ -346,6 +349,15 @@ internal sealed class PartyScreen
         {
             ImGui.SetCursorPos(new Vector2(0f, winH - Px(48f)));
             DrawCenteredHint(Loc.T("os.wf_party_spectating"), winW);
+            return;
+        }
+
+        // The server's word, not the celebration's local flag: after "Cheer on the rest" or a reopen the
+        // finder is back on this page, and a second selfie on a found hunt is refused.
+        if (me is { Found: true })
+        {
+            ImGui.SetCursorPos(new Vector2(0f, winH - Px(48f)));
+            DrawCenteredHint(Loc.T("os.wf_party_you_found"), winW);
             return;
         }
 
@@ -541,7 +553,7 @@ internal sealed class PartyScreen
         {
             return;
         }
-        var (text, color) = verdict switch
+        var (text, color) = _myNoHint ? (Loc.T("os.wf_v_nohint"), UiColors.Hint) : verdict switch
         {
             WayfinderVerdict.WrongZone => (Loc.T("os.wf_v_wrongzone"), new Vector4(0.62f, 0.68f, 0.95f, 1f)),
             WayfinderVerdict.Far => (Loc.T("os.wf_v_far"), new Vector4(0.45f, 0.70f, 0.95f, 1f)),
@@ -809,6 +821,7 @@ internal sealed class PartyScreen
     private void ApplyResult(WayfinderPartyRunDto run, WayfinderGroupSubmitResultDto result, string shotPath, Vector4 crop)
     {
         _myVerdict = (WayfinderVerdict)result.Verdict;
+        _myNoHint = result.NoHint;
         _myVerdictAt = ImGui.GetTime();
         _myWorldWrong = !result.WorldOk && (WayfinderVerdict)result.Verdict == WayfinderVerdict.Found;
 

@@ -92,7 +92,7 @@ internal sealed class ConfirmOverlay
 
     private void DrawPanel(OsAppContext ctx, float innerW)
     {
-        var accent = _danger ? new Vector4(0.95f, 0.45f, 0.40f, 1f) : ctx.Theme.Accent;
+        var accent = _danger ? new Vector4(0.95f, 0.45f, 0.40f, 1f) : YapperTheme.Accent;
         var dl = ImGui.GetWindowDrawList();
         IconDraw.AddCentered(dl, _danger ? FontAwesomeIcon.Ban : FontAwesomeIcon.VolumeMute, Px(13f),
             ImGui.GetCursorScreenPos() + new Vector2(Px(8f), Px(9f)), ImGui.GetColorU32(accent));

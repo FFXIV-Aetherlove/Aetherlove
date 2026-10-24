@@ -29,6 +29,7 @@
     <InternalsVisibleTo Include="AetherOS.Apps.Notes" />
     <InternalsVisibleTo Include="AetherOS.Apps.Calculator" />
     <InternalsVisibleTo Include="AetherOS.Apps.Timers" />
+    <InternalsVisibleTo Include="AetherOS.Apps.VenueGames" />
     <InternalsVisibleTo Include="AetherOS.Apps.Together" />
   </ItemGroup>
   <ItemGroup>

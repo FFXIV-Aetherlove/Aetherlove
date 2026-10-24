@@ -73,6 +73,10 @@ internal sealed class UnlocksScreen(IAetherlingHost host, PetRuntime pet)
 
         var reactions = PetState.OwnedRefs(_inventory, StoreItemKind.AetherlingReaction);
         var shells = PetState.OwnedRefs(_inventory, StoreItemKind.AetherlingShell);
+        if (core.Adult is { SharedFormFeedThreshold: > 0 } sharedAdult)
+        {
+            y += DrawSharedSection(ctx, dl, origin, size, y, core, sharedAdult.SharedFormFeedThreshold, shells);
+        }
         foreach (var element in Elements.All)
         {
             var sectionTop = y;
@@ -93,6 +97,18 @@ internal sealed class UnlocksScreen(IAetherlingHost host, PetRuntime pet)
             y += Px(7f);
             y += DrawFormRow(ctx, dl, origin, size, y, core, element, count, 2,
                 Math.Max(1, adult.ShellFeedThreshold2), ShellCatalog.SecondFor(element.Key), shells);
+            if (adult.ShellFeedThreshold3 > 0)
+            {
+                y += Px(7f);
+                y += DrawFormRow(ctx, dl, origin, size, y, core, element, count, 3,
+                    adult.ShellFeedThreshold3, ShellCatalog.ThirdFor(element.Key), shells);
+            }
+            if (adult.ShellFeedThreshold4 > 0)
+            {
+                y += Px(7f);
+                y += DrawFormRow(ctx, dl, origin, size, y, core, element, count, 4,
+                    adult.ShellFeedThreshold4, ShellCatalog.FourthFor(element.Key), shells);
+            }
             y += Px(18f);
 
             if (_focus == element.Value)
@@ -158,16 +174,14 @@ internal sealed class UnlocksScreen(IAetherlingHost host, PetRuntime pet)
         string itemRef, IReadOnlySet<string> shells)
     {
         var earned = shells.Contains(itemRef);
-        var waiting = TicketWaiting(core,
-            ordinal == 1 ? ReactionTicketOverlay.ShellSlotBase : ReactionTicketOverlay.ShellSlot2Base,
-            element.Value);
+        var slotBase = ReactionTicketOverlay.ShellSlotBaseFor(ordinal);
+        var waiting = TicketWaiting(core, slotBase, element.Value);
         var label = earned
             ? ShellCatalog.Find(itemRef)?.Name ?? string.Format(ctx.Localize("os.aetherling_unlock_form"), ordinal)
             : string.Format(ctx.Localize("os.aetherling_unlock_form"), ordinal);
         var tracked = string.Equals(TrackedRef, itemRef, StringComparison.OrdinalIgnoreCase);
         var waitingSlot = waiting
-            ? (short)((ordinal == 1 ? ReactionTicketOverlay.ShellSlotBase : ReactionTicketOverlay.ShellSlot2Base)
-                + (short)element.Value)
+            ? (short)(slotBase + (short)element.Value)
             : (short?)null;
         return DrawRewardRow(ctx, dl, origin, size, y, element, count, threshold, label, earned, waiting,
             (cardTl, cardSide) =>
@@ -251,6 +265,40 @@ internal sealed class UnlocksScreen(IAetherlingHost host, PetRuntime pet)
             }
         }
         return rowH;
+    }
+
+    /// <summary>The shared kit's own section above the elements: one row counting every crystal fed, whatever
+    /// its colour, drawn in the neutral crystal accent because it belongs to no element.</summary>
+    private float DrawSharedSection(OsAppContext ctx, ImDrawListPtr dl, Vector2 origin, Vector2 size, float y,
+        AetherlingDto core, int threshold, IReadOnlySet<string> shells)
+    {
+        var top = y;
+        var pad = Px(18f);
+        dl.AddText(new Vector2(origin.X + pad, y + Px(3f)), Look.U32(Look.CrystalPale, 0.95f),
+            ctx.Localize("os.aetherling_unlocks_shared_title"));
+        y += Px(30f);
+        var total = 0;
+        foreach (var element in Elements.All)
+        {
+            total += PetState.DietCount(core, element);
+        }
+        var shared = new Elements.ElementDef(AetherlingElement.None, "shared", Look.Crystal);
+        var itemRef = ShellCatalog.SharedForm;
+        var earned = shells.Contains(itemRef);
+        var waiting = TicketWaiting(core, ReactionTicketOverlay.SharedFormSlot, AetherlingElement.None);
+        var label = earned
+            ? ShellCatalog.Find(itemRef)?.Name ?? ctx.Localize("os.aetherling_unlock_shared_form")
+            : ctx.Localize("os.aetherling_unlock_shared_form");
+        var tracked = string.Equals(TrackedRef, itemRef, StringComparison.OrdinalIgnoreCase);
+        y += DrawRewardRow(ctx, dl, origin, size, y, shared, total, Math.Max(1, threshold), label, earned, waiting,
+            (cardTl, cardSide) =>
+            {
+                dl.AddRectFilled(cardTl, cardTl + new Vector2(cardSide),
+                    Look.U32(new Vector4(0.91f, 0.93f, 0.95f, 1f)), cardSide * 0.20f);
+                ShellPreview.PaintSilhouette(dl, itemRef, cardTl + new Vector2(cardSide * 0.5f),
+                    cardSide * 0.82f, 0xFF000000u);
+            }, true, tracked, itemRef, waiting ? ReactionTicketOverlay.SharedFormSlot : null);
+        return y - top + Px(18f);
     }
 
     private static bool TicketWaiting(AetherlingDto core, short slotBase, AetherlingElement element)

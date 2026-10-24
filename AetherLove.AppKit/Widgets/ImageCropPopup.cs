@@ -98,6 +98,8 @@ public class ImageCropPopup
             popupX = MathF.Min(popupX, display.X - PopupW - Px(4f));
         }
 
+        // Without room beside the phone the side rules above can go negative; overlapping the phone beats off-screen.
+        popupX = Math.Clamp(popupX, Px(4f), Math.Max(Px(4f), display.X - PopupW - Px(4f)));
         popupY = Math.Clamp(parentPos.Y, Px(4f), Math.Max(Px(4f), display.Y - PopupH - Px(4f)));
 
         var initW = MathF.Min(PopupW, display.X - Px(50f));

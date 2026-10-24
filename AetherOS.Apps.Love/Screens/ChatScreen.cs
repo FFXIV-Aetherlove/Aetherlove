@@ -47,7 +47,8 @@ public partial class ChatScreen
         DateTimeOffset SentAt,
         DateTimeOffset? ReadByOtherAtUtc,
         bool IsDeleted = false,
-        AetherLove.Shared.Messaging.ChatImageDto? Image = null);
+        AetherLove.Shared.Messaging.ChatImageDto? Image = null,
+        AetherLove.Shared.Gifs.GifRefDto? Gif = null);
 
     private readonly List<DisplayedMessage> _messages = new();
     /// <summary>Guards <see cref="_messages"/>: rendered on the UI thread, mutated from worker threads.</summary>
@@ -212,6 +213,9 @@ public partial class ChatScreen
         _translate = new TranslateUi("lovechat", caps.Translation,
             () => shell.Shell?.SendIntent("settings", AetherOS.Sdk.OsIntents.CreateReturn(
                 AetherOS.Sdk.OsIntents.OpenTranslationSettings, "aetherlove")));
+        _gifPicker = new GifPicker(caps.Gifs,
+            () => shell.Shell?.SendIntent("settings", AetherOS.Sdk.OsIntents.CreateReturn(
+                AetherOS.Sdk.OsIntents.OpenGifSettings, "aetherlove")));
     }
 
     private readonly Services.Messenger.MessengerStore _messengerStore;
@@ -624,12 +628,13 @@ public partial class ChatScreen
         var key = era ?? _messageKey;
         try
         {
-            // An image with no caption carries no ciphertext at all; decrypting nothing is not a failure.
-            var text = m.Ciphertext.Length == 0 && m.Image is not null
+            // An image with no caption, or a GIF, carries no ciphertext at all; decrypting nothing is not a failure.
+            var text = m.Ciphertext.Length == 0 && (m.Image is not null || m.Gif is not null)
                 ? string.Empty
                 : Encoding.UTF8.GetString(_crypto.Decrypt(key, m.Nonce, m.Ciphertext));
             return new DisplayedMessage(
-                m.Id, text, m.SenderProfileId != _peerId, m.CreatedAtUtc, m.ReadByOtherAtUtc, Image: m.Image);
+                m.Id, text, m.SenderProfileId != _peerId, m.CreatedAtUtc, m.ReadByOtherAtUtc, Image: m.Image,
+                Gif: m.Gif);
         }
         catch (Exception ex)
         {
@@ -640,7 +645,7 @@ public partial class ChatScreen
             if (restored is not null)
             {
                 return new DisplayedMessage(m.Id, Encoding.UTF8.GetString(restored), m.SenderProfileId != _peerId,
-                    m.CreatedAtUtc, m.ReadByOtherAtUtc, Image: m.Image);
+                    m.CreatedAtUtc, m.ReadByOtherAtUtc, Image: m.Image, Gif: m.Gif);
             }
             // A message from before an OWN key reset can never decrypt again; anything else is a real fault.
             var ownReset = _myKeysCreatedAt is { } at && m.CreatedAtUtc < at;
@@ -649,7 +654,7 @@ public partial class ChatScreen
                 UiHost.Log.Warning(ex, $"[ChatScreen] Decrypt failed for {m.Id}.");
             }
             return new DisplayedMessage(m.Id, Loc.T("chat.unreadable_message"), m.SenderProfileId != _peerId,
-                m.CreatedAtUtc, m.ReadByOtherAtUtc, Image: m.Image);
+                m.CreatedAtUtc, m.ReadByOtherAtUtc, Image: m.Image, Gif: m.Gif);
         }
     }
 
@@ -665,12 +670,13 @@ public partial class ChatScreen
         }
         try
         {
-            var text = p.Ciphertext.Length == 0 && p.Image is not null
+            var text = p.Ciphertext.Length == 0 && (p.Image is not null || p.Gif is not null)
                 ? string.Empty
                 : Encoding.UTF8.GetString(_crypto.Decrypt(_messageKey, p.Nonce, p.Ciphertext));
             lock (_messagesLock)
             {
-                _messages.Add(new DisplayedMessage(p.MessageId, text, false, p.CreatedAtUtc, null, Image: p.Image));
+                _messages.Add(new DisplayedMessage(p.MessageId, text, false, p.CreatedAtUtc, null, Image: p.Image,
+                    Gif: p.Gif));
                 _entryAnim[p.MessageId] = 0f;
             }
             if (p.ReplyToMessageId is { } replyId)
@@ -832,6 +838,8 @@ public partial class ChatScreen
 
         _translate.DrawConsentOverlay(ImGui.GetWindowPos(), ImGui.GetWindowSize());
 
+        _gifPicker.Draw(ImGui.GetWindowPos(), ImGui.GetWindowSize());
+
         SupporterInfoPopup.Draw(ImGui.GetWindowPos(), ImGui.GetWindowSize(), OpenSupporterSettings);
 
         if (_reportPendingOpen)
@@ -916,6 +924,11 @@ public partial class ChatScreen
             _msgrInviteToast -= ImGui.GetIO().DeltaTime;
             DrawToastBar(Loc.T("chat.msgr_request_sent"), Math.Clamp(_msgrInviteToast / 4f, 0f, 1f), "##msgrInviteToast");
         }
+        if (_gifErrorTimer > 0f)
+        {
+            _gifErrorTimer -= ImGui.GetIO().DeltaTime;
+            DrawToastBar(_gifError, Math.Clamp(_gifErrorTimer / 4f, 0f, 1f), "##gifErrorToast", danger: true);
+        }
         if (_reportSubmittedTimer <= 0f)
         {
             return;
@@ -923,9 +936,9 @@ public partial class ChatScreen
         DrawToastBar(Loc.T("chat.report_submitted_toast"), Math.Clamp(_reportSubmittedTimer / 4f, 0f, 1f), "##reportToast");
     }
 
-    private static void DrawToastBar(string message, float alpha, string id)
+    private static void DrawToastBar(string message, float alpha, string id, bool danger = false)
     {
-        var col = new Vector4(0.18f, 0.62f, 0.30f, alpha);
+        var col = danger ? UiColors.Danger with { W = alpha } : new Vector4(0.18f, 0.62f, 0.30f, alpha);
         ImGui.PushStyleColor(ImGuiCol.ChildBg, col);
         using (var c = ImRaii.Child(id, new Vector2(ImGui.GetContentRegionAvail().X, Px(26f)), false))
         {
@@ -1584,6 +1597,11 @@ public partial class ChatScreen
             DrawImageMessage(msg, windowWidth, isGroupEnd);
             return;
         }
+        if (msg.Gif is not null && !msg.IsDeleted)
+        {
+            DrawGifMessage(msg, windowWidth, isGroupEnd);
+            return;
+        }
         if (VenueShare.TryParse(msg.Text, out var sharedVenueId))
         {
             DrawVenueCardMessage(msg, sharedVenueId, windowWidth, isGroupEnd);
@@ -1798,6 +1816,15 @@ public partial class ChatScreen
                 imageRow += lineH + Px(16f);
             }
             return imageRow;
+        }
+        if (msg.Gif is not null && !msg.IsDeleted)
+        {
+            var gifRow = GifRowHeight(msg, isGroupEnd, windowWidth);
+            if (needsDivider)
+            {
+                gifRow += lineH + Px(16f);
+            }
+            return gifRow;
         }
         if (VenueShare.TryParse(msg.Text, out _))
         {
@@ -2112,6 +2139,7 @@ public partial class ChatScreen
                 ImGui.OpenPopup("##chatAttach");
             }
         }
+        SharedUiHelpers.OpenPopupUpward("##chatAttach");
         DrawAttachMenu();
         ImGui.SameLine(0, Px(Gap));
 
@@ -2140,7 +2168,7 @@ public partial class ChatScreen
 
         ImGui.SameLine(0, Px(Gap));
         // EnterReturnsTrue deactivates the input after sending; re-grab focus next frame.
-        if (_reclaimInputFocus)
+        if (_reclaimInputFocus && !_gifPicker.IsOpen)
         {
             ImGui.SetKeyboardFocusHere();
             _reclaimInputFocus = false;
@@ -2154,7 +2182,8 @@ public partial class ChatScreen
             ChatWrapCallback);
         ArmPasteIfIgnored(textChanged: _inputText != inputBefore);
         ImGui.SameLine(0, Px(Gap));
-        if ((ImGui.Button(Loc.T("chat.send"), new Vector2(Px(SendBtn), 0)) || enterPressed) && _inputText.Length > 0)
+        if ((ImGui.Button(Loc.T("chat.send"), new Vector2(Px(SendBtn), 0)) || (enterPressed && !_gifPicker.IsOpen))
+            && _inputText.Length > 0)
         {
             SendMessage();
             _reclaimInputFocus = true;

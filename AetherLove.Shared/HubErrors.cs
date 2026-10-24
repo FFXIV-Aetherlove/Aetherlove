@@ -188,6 +188,9 @@ public static class HubErrors
     public const string YapDmNotAllowed = "yap_dm_not_allowed";
     public const string YapDmKeysMissing = "yap_dm_keys_missing";
 
+    /// <summary>A GIF reference failed <see cref="Gifs.GifRules"/>: not a Klipy CDN URL, or a bad slug or size.</summary>
+    public const string GifInvalid = "gif_invalid";
+
     public const string EchoDisabled = "echo_disabled";
     public const string EchoRoomNotFound = "echo_room_not_found";
     /// <summary>Arg 0: the member cap.</summary>
@@ -315,6 +318,17 @@ public static class HubErrors
     public const string LumiRaceCardDuplicate = "lumirace_card_duplicate";
     /// <summary>The Silver list is not exactly two entries.</summary>
     public const string LumiRaceHandShape = "lumirace_hand_shape";
+
+    public const string PollNotFound = "poll_not_found";
+    /// <summary>The poll has ended, has not started yet, or was archived.</summary>
+    public const string PollClosed = "poll_closed";
+    public const string PollLocked = "poll_locked";
+    /// <summary>The picks are empty, repeat a choice, name a choice from another poll, or exceed the maximum.</summary>
+    public const string PollInvalidPicks = "poll_invalid_picks";
+    public const string PollCommentsOff = "poll_comments_off";
+    /// <summary>A player's Yapper poll has the wrong number of choices, a blank or too-long choice, or a bad
+    /// duration.</summary>
+    public const string PollInvalid = "poll_invalid";
 
     /// <summary>Builds the wire payload. Args are serialized invariant-culture; they must not contain '|'.</summary>
     public static string Format(string code, params object?[] args)

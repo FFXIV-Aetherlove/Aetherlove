@@ -33,6 +33,18 @@ internal sealed partial class PetScreen
         "grumblev1" => (0.52f, 0.48f),
         "mufflev1" => (0.52f, 0.53f),
         "chimev1" => (0.60f, 0.53f),
+        "glintv1" => (0.52f, 0.50f),
+        "creasev1" => (0.60f, 0.47f),
+        "blazev1" => (0.56f, 0.48f),
+        "jitterv1" => (0.56f, 0.50f),
+        "driftv1" => (0.54f, 0.50f),
+        "nuzzlev1" => (0.56f, 0.50f),
+        "rifflev1" => (0.56f, 0.50f),
+        "ochrev1" => (0.56f, 0.50f),
+        "liltv1" => (0.56f, 0.50f),
+        "kindlev1" => (0.56f, 0.50f),
+        "fizzv1" => (0.56f, 0.50f),
+        "glistenv1" => (0.56f, 0.50f),
         _ => (0.90f, 0.45f),
     };
 
@@ -180,7 +192,10 @@ internal sealed partial class PetScreen
 
     private (Elements.ElementDef Element, string Ref)? FindNearestUnlock(AetherlingDto core)
     {
-        if (_inventory is null || core.Adult is not { } adult) return null;
+        if (_inventory is null || core.Adult is not { } adult)
+        {
+            return null;
+        }
         var owned = PetState.OwnedRefs(_inventory, StoreItemKind.AetherlingShell);
         (Elements.ElementDef Element, string Ref)? result = null;
         var remaining = int.MaxValue;
@@ -191,11 +206,19 @@ internal sealed partial class PetScreen
             {
                 (ShellCatalog.FirstFor(element.Key), adult.ShellFeedThreshold),
                 (ShellCatalog.SecondFor(element.Key), adult.ShellFeedThreshold2),
+                (ShellCatalog.ThirdFor(element.Key), adult.ShellFeedThreshold3),
+                (ShellCatalog.FourthFor(element.Key), adult.ShellFeedThreshold4),
             })
             {
-                if (owned.Contains(reference)) continue;
+                if (threshold <= 0 || owned.Contains(reference))
+                {
+                    continue;
+                }
                 var needed = Math.Max(0, threshold - count);
-                if (needed >= remaining) continue;
+                if (needed >= remaining)
+                {
+                    continue;
+                }
                 remaining = needed;
                 result = (element, reference);
             }

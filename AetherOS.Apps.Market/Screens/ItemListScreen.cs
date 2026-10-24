@@ -46,6 +46,7 @@ internal sealed class ItemListScreen
     private readonly MarketDataService _data;
     private readonly MarketItemIndex _index;
     private readonly MarketUserStore _store;
+    private readonly IAppStorage _storage;
     private readonly Action _back;
     private readonly Action<uint> _openItem;
     private readonly EntranceAnimation _entrance = new();
@@ -88,15 +89,22 @@ internal sealed class ItemListScreen
     private float _confirmPanelH;
     private string _addQuery = "";
 
-    public ItemListScreen(MarketDataService data, MarketItemIndex index, MarketUserStore store,
+    public ItemListScreen(MarketDataService data, MarketItemIndex index, MarketUserStore store, IAppStorage storage,
         Action back, Action<uint> openItem)
     {
         _data = data;
         _index = index;
         _store = store;
+        _storage = storage;
         _back = back;
         _openItem = openItem;
     }
+
+    /// <summary>Where the rows price at: the player's world, a data centre, or the region less any data centres the
+    /// player left out. Shared with the item page, so a pick made there still holds here on the way back.</summary>
+    private MarketViewPrefs _prefs = new();
+
+    private MarketScopeKind _scopeKind => _prefs.Kind;
 
     public void Open(ItemListKind kind, Guid? selectionId = null)
     {
@@ -106,6 +114,7 @@ internal sealed class ItemListScreen
         _confirmDelete = false;
         _addQuery = "";
         _sort = RememberedSort();
+        _prefs = MarketViewPrefs.Load(_storage);
         _showNewList = false;
         _newListName = "";
         _entrance.Arm();
@@ -114,9 +123,14 @@ internal sealed class ItemListScreen
 
     public void OnReturn()
     {
+        _prefs = MarketViewPrefs.Load(_storage);
         _entrance.Arm();
         StartFetch();
     }
+
+    /// <summary>Sorted by server across a region: the rows are drawn in one run per data centre under its name.</summary>
+    private bool DcGrouped => _sort == SortMode.Server && _scopeKind == MarketScopeKind.Region
+        && _kind is ItemListKind.Watchlist or ItemListKind.Selection;
 
     /// <summary>Whether this list is one the player fills, which is the only kind with an added-on date
     /// to sort by.</summary>
@@ -167,6 +181,7 @@ internal sealed class ItemListScreen
         var kind = _kind;
         var selectionId = _selectionId;
         var detected = MarketScopes.DetectCurrent();
+        var view = detected is { } found ? _prefs.Resolve(found) : null;
         _loading = true;
         _index.EnsureBuildStarted();
 
@@ -175,7 +190,7 @@ internal sealed class ItemListScreen
             try
             {
                 var scopes = detected;
-                if (scopes is null)
+                if (scopes is null || view is null)
                 {
                     return;
                 }
@@ -191,8 +206,8 @@ internal sealed class ItemListScreen
                 }
 
                 var rows = kind is ItemListKind.Treasury or ItemListKind.RareFinds
-                    ? await BuildShowcaseAsync(kind, scopes.Value).ConfigureAwait(false)
-                    : await BuildPlainAsync(kind, selectionId, scopes.Value).ConfigureAwait(false);
+                    ? await BuildShowcaseAsync(kind, scopes.Value, view).ConfigureAwait(false)
+                    : await BuildPlainAsync(kind, selectionId, view).ConfigureAwait(false);
                 if (generation == _generation)
                 {
                     _rows = rows;
@@ -216,9 +231,10 @@ internal sealed class ItemListScreen
         });
     }
 
-    private async Task<IReadOnlyList<Row>> BuildPlainAsync(ItemListKind kind, Guid selectionId,
-        (MarketScope World, MarketScope DataCenter, MarketScope Region) scopes)
+    /// <summary>The rows of a list the player fills, priced for <paramref name="view"/>.</summary>
+    private async Task<IReadOnlyList<Row>> BuildPlainAsync(ItemListKind kind, Guid selectionId, MarketView view)
     {
+        var tier = view.Kind;
         IReadOnlyList<uint> ids = kind switch
         {
             ItemListKind.Watchlist => _store.Watchlist,
@@ -231,7 +247,7 @@ internal sealed class ItemListScreen
         {
             return [];
         }
-        var agg = await _data.GetAggregatedAsync(scopes.DataCenter, ids, CancellationToken.None).ConfigureAwait(false);
+        var agg = await MarketViewData.AggregatedAsync(_data, view, ids, CancellationToken.None).ConfigureAwait(false);
         var rows = new List<Row>(ids.Count);
         for (var i = 0; i < ids.Count; i++)
         {
@@ -246,8 +262,7 @@ internal sealed class ItemListScreen
             // where higher is newer, so one ordering serves the screen.
             var added = kind == ItemListKind.Watchlist ? ids.Count - 1 - i : i;
             rows.Add(new Row(id, entry.Name, entry.Icon, entry.Rarity,
-                BestMinPrice(result, MarketScopeKind.DataCenter), Velocity(result, MarketScopeKind.DataCenter),
-                CheapestWorldId(result, MarketScopeKind.DataCenter), added));
+                BestMinPrice(result, tier), Velocity(result, tier), CheapestWorldId(result, tier), added));
         }
         if (kind == ItemListKind.NewPatch)
         {
@@ -259,8 +274,9 @@ internal sealed class ItemListScreen
     /// <summary>Client-side showcase approximation over the recently-active pool on the player's DC:
     /// Treasury ranks by price, Rare finds by low sale velocity among non-trivial prices.</summary>
     private async Task<IReadOnlyList<Row>> BuildShowcaseAsync(ItemListKind kind,
-        (MarketScope World, MarketScope DataCenter, MarketScope Region) scopes)
+        (MarketScope World, MarketScope DataCenter, MarketScope Region) scopes, MarketView view)
     {
+        var tier = view.Kind;
         var recent = await _data.GetRecentlyUpdatedAsync(scopes.DataCenter, CancellationToken.None).ConfigureAwait(false);
         recent ??= await _data.GetRecentlyUpdatedAsync(scopes.World, CancellationToken.None).ConfigureAwait(false);
         if (recent is null || recent.Length == 0)
@@ -279,7 +295,7 @@ internal sealed class ItemListScreen
                 break;
             }
         }
-        var agg = await _data.GetAggregatedAsync(scopes.DataCenter, ids, CancellationToken.None).ConfigureAwait(false);
+        var agg = await MarketViewData.AggregatedAsync(_data, view, ids, CancellationToken.None).ConfigureAwait(false);
 
         var rows = new List<Row>();
         foreach (var id in ids)
@@ -292,24 +308,22 @@ internal sealed class ItemListScreen
             // Rare finds keeps ranking by the current cheapest listing.
             if (kind == ItemListKind.Treasury)
             {
-                var (salePrice, soldAt) = BestRecentSale(result, MarketScopeKind.DataCenter);
+                var (salePrice, soldAt) = BestRecentSale(result, tier);
                 if (salePrice <= 0 || soldAt is null || DateTimeOffset.UtcNow - soldAt > TimeSpan.FromDays(7))
                 {
                     continue;
                 }
                 rows.Add(new Row(id, entry.Name, entry.Icon, entry.Rarity, salePrice,
-                    Velocity(result, MarketScopeKind.DataCenter),
-                    CheapestWorldId(result, MarketScopeKind.DataCenter)));
+                    Velocity(result, tier), CheapestWorldId(result, tier)));
                 continue;
             }
-            var price = BestMinPrice(result, MarketScopeKind.DataCenter);
+            var price = BestMinPrice(result, tier);
             if (price <= 0)
             {
                 continue;
             }
             rows.Add(new Row(id, entry.Name, entry.Icon, entry.Rarity, price,
-                Velocity(result, MarketScopeKind.DataCenter),
-                CheapestWorldId(result, MarketScopeKind.DataCenter)));
+                Velocity(result, tier), CheapestWorldId(result, tier)));
         }
 
         if (kind == ItemListKind.Treasury)
@@ -418,6 +432,71 @@ internal sealed class ItemListScreen
         return name;
     }
 
+    /// <summary>A world's data centre, cached per world id: its name and the colour that marks it on this screen.
+    /// An unknown world has an empty name.</summary>
+    private readonly record struct DataCenterTag(string Name, Vector4 Colour);
+
+    private static readonly Dictionary<int, DataCenterTag> WorldDcs = [];
+
+    private static DataCenterTag WorldDc(int? worldId)
+    {
+        if (worldId is not > 0)
+        {
+            return default;
+        }
+        if (WorldDcs.TryGetValue(worldId.Value, out var cached))
+        {
+            return cached;
+        }
+        var tag = new DataCenterTag(string.Empty, UiColors.Hint);
+        try
+        {
+            var world = UiHost.DataManager.GetExcelSheet<Lumina.Excel.Sheets.World>().GetRow((uint)worldId.Value);
+            var dc = world.DataCenter.Value;
+            tag = new DataCenterTag(dc.Name.ExtractText(), DcColour(world.DataCenter.RowId));
+        }
+        catch (Exception)
+        {
+            // A world the client's sheet does not know shows no data centre.
+        }
+        WorldDcs[worldId.Value] = tag;
+        return tag;
+    }
+
+    /// <summary>Soft, distinct tints that read on the dark list, one per data centre.</summary>
+    private static readonly Vector4[] DcPalette =
+    [
+        new(0.55f, 0.80f, 1.00f, 1f),
+        new(0.60f, 0.92f, 0.62f, 1f),
+        new(1.00f, 0.66f, 0.82f, 1f),
+        new(0.80f, 0.70f, 1.00f, 1f),
+        new(1.00f, 0.80f, 0.52f, 1f),
+        new(0.52f, 0.92f, 0.90f, 1f),
+        new(1.00f, 0.62f, 0.58f, 1f),
+        new(0.86f, 0.92f, 0.56f, 1f),
+        new(0.70f, 0.78f, 1.00f, 1f),
+        new(1.00f, 0.74f, 0.66f, 1f),
+        new(0.72f, 1.00f, 0.78f, 1f),
+        new(0.95f, 0.72f, 1.00f, 1f),
+    ];
+
+    /// <summary>The same data centre always gets the same tint. Data centre rows run 1 to 12, one tint each, so
+    /// no two in a region share one.</summary>
+    private static Vector4 DcColour(uint rowId) => DcPalette[(rowId + DcPalette.Length - 1) % (uint)DcPalette.Length];
+
+    private static void DrawDcHeader(DataCenterTag dc)
+    {
+        ImGui.Dummy(new Vector2(0f, Px(4f)));
+        ImGui.SetCursorPosX(Px(PadX));
+        var at = ImGui.GetCursorScreenPos();
+        var dl = ImGui.GetWindowDrawList();
+        var dot = Px(4f);
+        var lineH = ImGui.GetTextLineHeight();
+        dl.AddCircleFilled(at + new Vector2(dot, lineH * 0.5f), dot, ImGui.GetColorU32(dc.Colour));
+        dl.AddText(at + new Vector2(dot * 2f + Px(6f), 0f), ImGui.GetColorU32(dc.Colour), dc.Name);
+        ImGui.Dummy(new Vector2(0f, lineH + Px(2f)));
+    }
+
     private static double Velocity(AggregatedResult? result, MarketScopeKind kind) =>
         (result?.Nq.DailySaleVelocity?.At(kind)?.Quantity ?? 0)
         + (result?.Hq.DailySaleVelocity?.At(kind)?.Quantity ?? 0);
@@ -437,6 +516,15 @@ internal sealed class ItemListScreen
             DrawAddSearch(winW);
         }
         ImGui.Spacing();
+        if (MarketScopes.DetectCurrent() is { } scopes)
+        {
+            ImGui.SetCursorPosX(Px(PadX));
+            if (MarketScopeBar.Draw("marketListScope", winW - Px(PadX) * 2f, scopes, _prefs))
+            {
+                _prefs.Save(_storage);
+                StartFetch();
+            }
+        }
 
         var rows = _rows;
         if (rows is null || rows.Count == 0)
@@ -478,8 +566,16 @@ internal sealed class ItemListScreen
                     ImGui.TextColored(UiColors.Hint, Loc.T("os.market_ctx_hint"));
                     ImGui.Dummy(new Vector2(0f, Px(6f)));
                 }
+                // Sorted by server across a region, the rows fall into one run per data centre; each run gets
+                // its data centre's name above it, so a shopping trip can be planned one data centre at a time.
+                string? lastDc = null;
                 foreach (var row in rows)
                 {
+                    if (DcGrouped && WorldDc(row.WorldId) is { Name.Length: > 0 } dc && dc.Name != lastDc)
+                    {
+                        lastDc = dc.Name;
+                        DrawDcHeader(dc);
+                    }
                     DrawRow(ctx, row, ImGui.GetWindowSize().X);
                 }
                 ImGui.Dummy(new Vector2(0f, Px(12f)));
@@ -666,6 +762,7 @@ internal sealed class ItemListScreen
         {
             SortMode.Server => [.. rows
                 .OrderBy(r => WorldName(r.WorldId).Length == 0 ? 1 : 0)
+                .ThenBy(r => WorldDc(r.WorldId).Name, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(r => WorldName(r.WorldId), StringComparer.OrdinalIgnoreCase)
                 .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)],
             SortMode.Name => [.. rows.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)],
@@ -912,13 +1009,29 @@ internal sealed class ItemListScreen
 
         // The world the price is on, beside the price rather than a drill-down away: the whole point of a
         // cheapest-in-the-data-centre list is knowing where you are about to fly.
+        // Across a region the world alone does not say which data centre to travel to, so its data centre is
+        // stacked under it in that data centre's colour.
         var worldSz = Vector2.Zero;
         if (world.Length > 0)
         {
             worldSz = ImGui.CalcTextSize(world) * WorldScale;
+            // Under a data centre heading the heading already says it.
+            var dc = _scopeKind == MarketScopeKind.Region && !DcGrouped ? WorldDc(row.WorldId) : default;
+            var stacked = dc.Name is { Length: > 0 };
+            var dcSz = stacked ? ImGui.CalcTextSize(dc.Name) * WorldScale : Vector2.Zero;
+            var blockW = MathF.Max(worldSz.X, dcSz.X);
+            var blockRight = rightX - priceSz.X - Px(10f);
+            var worldY = stacked
+                ? tl.Y + (rowH - worldSz.Y - dcSz.Y - Px(1f)) * 0.5f
+                : tl.Y + (rowH - worldSz.Y) * 0.5f;
             dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * WorldScale,
-                new Vector2(rightX - priceSz.X - Px(10f) - worldSz.X, tl.Y + (rowH - worldSz.Y) * 0.5f),
-                ImGui.GetColorU32(UiColors.WarningAccent), world);
+                new Vector2(blockRight - worldSz.X, worldY), ImGui.GetColorU32(UiColors.WarningAccent), world);
+            if (stacked)
+            {
+                dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * WorldScale,
+                    new Vector2(blockRight - dcSz.X, worldY + worldSz.Y + Px(1f)), ImGui.GetColorU32(dc.Colour), dc.Name);
+            }
+            worldSz = new Vector2(blockW, worldSz.Y);
         }
 
         var textX = iconTl.X + iconSize + Px(10f);

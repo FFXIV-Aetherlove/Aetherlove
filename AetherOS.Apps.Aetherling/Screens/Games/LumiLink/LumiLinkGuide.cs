@@ -668,7 +668,7 @@ internal sealed class LumiLinkGuide
             Look.U32(Look.Body, 0.85f * fade), 0.85f);
         y += (rows * Look.LineStep(0.85f)) + Px(16f);
 
-        // The three looks, one row each, drifting the way a level change sways them in.
+        // The four looks, one row each, drifting the way a level change sways them in.
         var tile = MathF.Min(Px(40f), (avail.X - Px(20f)) / 6f);
         var rowsTop = y;
         for (var theme = 0; theme < LumiLinkPieces.Themes; theme++)

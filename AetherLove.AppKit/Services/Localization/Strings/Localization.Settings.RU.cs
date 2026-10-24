@@ -15,7 +15,7 @@ internal static class SettingsRu
         ["settings.menu_appearance"] = "Внешний вид телефона",
         ["settings.menu_chat_colors"] = "Оформление чата",
         ["settings.section_theme"] = "Тема",
-        ["settings.back_arrow"] = "← Назад",
+        ["settings.back_arrow"] = "Назад",
         ["settings.chat_own_bg"] = "Фон ваших сообщений",
         ["settings.chat_own_fg"] = "Текст ваших сообщений",
         ["settings.chat_peer_bg"] = "Фон сообщений собеседника",
@@ -78,7 +78,7 @@ internal static class SettingsRu
         // Moderator messages
         ["settings.modmsg_title"] = "Сообщения от модераторов",
         ["settings.no_modmsg"] = "Сообщений нет.",
-        ["settings.back_to_settings_arrow"] = "← Назад к настройкам",
+        ["settings.back_to_settings_arrow"] = "Назад к настройкам",
 
         ["settings.back_to_settings"] = "Назад к настройкам",
         ["settings.feedback_thanks"] = "Спасибо! Ваш отзыв отправлен команде AetherLove.",
@@ -297,5 +297,8 @@ internal static class SettingsRu
         ["account.verified"] = "Проверено",
         ["account.key_changed"] = "Ключи изменились. Сравните код ещё раз.",
         ["account.compared"] = "Код совпадает",
+        // added after update 2.7.2 (gifs)
+        ["settings.gifs_load"] = "Загружать GIF",
+        ["settings.gifs_help"] = "GIF берутся из KLIPY. Когда GIF загружается, KLIPY видит твой IP-адрес.",
     };
 }
