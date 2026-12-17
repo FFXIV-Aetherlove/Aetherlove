@@ -212,12 +212,9 @@ internal sealed partial class BlackjackScreen
                 for (var c = 0; c < hand.Cards.Length; c++)
                 {
                     var target = new Vector2(at.X + pad + cardW * 0.5f + c * cardW * 0.42f, y + cardH * 0.5f);
-                    DrawCard(ctx, dl, $"s{seat.SeatId}:{h}:{c}", hand.Cards[c], target, cardW, shoe, now,
-                        hand.Doubled && c == 2 ? MathF.PI * 0.5f : 0f);
+                    DrawCard(ctx, dl, $"s{seat.SeatId}:{h}:{c}", hand.Cards[c], target, cardW, shoe, now);
                 }
-                // A doubled hand's last card lies sideways and reaches past the fan by half the difference.
-                var sideways = hand.Doubled ? (cardH - cardW) * 0.5f : 0f;
-                var infoX = at.X + pad + cardW + Math.Max(0, hand.Cards.Length - 1) * cardW * 0.42f + sideways + ctx.Px(14f);
+                var infoX = at.X + pad + cardW + Math.Max(0, hand.Cards.Length - 1) * cardW * 0.42f + ctx.Px(14f);
                 DrawHandInfo(ctx, dl, table, hand, $"s{seat.SeatId}:{h}", new Vector2(infoX, y + ctx.Px(4f)), turnHand, now);
                 if (turnHand)
                 {
@@ -297,7 +294,7 @@ internal sealed partial class BlackjackScreen
                 : soft ? $"{total} ({UiText.T(ctx, "soft")})" : total.ToString(ctx.Culture);
             dl.AddText(at, ImGui.GetColorU32(turn ? VgArt.Accent : VgArt.Body), text);
         }
-        var stake = UiText.T(ctx, $"{Gil(ctx, hand.Stake)} gil") + (hand.Doubled ? $" ({UiText.T(ctx, "doubled")})" : "");
+        var stake = UiText.T(ctx, $"{Gil(ctx, hand.Stake)} gil");
         dl.AddText(at + new Vector2(0f, lineH + ctx.Px(2f)), ImGui.GetColorU32(VgArt.Hint), stake);
 
         if (table.Phase != BlackjackPhase.Settled || hand.Result == BlackjackHandResult.Pending || !SettleShown())
@@ -309,7 +306,6 @@ internal sealed partial class BlackjackScreen
             BlackjackHandResult.Blackjack => ("Blackjack", UiColors.SparkGold),
             BlackjackHandResult.Win => ("Win", UiColors.SparkGold),
             BlackjackHandResult.Push => ("Push", VgArt.Body),
-            BlackjackHandResult.Surrendered => ("Surrendered", VgArt.Hint),
             BlackjackHandResult.Bust => ("Bust", UiColors.Danger),
             _ => ("Lose", UiColors.Danger),
         };

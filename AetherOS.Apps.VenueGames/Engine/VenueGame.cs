@@ -99,6 +99,16 @@ internal abstract class VenueGame
     /// <summary>One chat line in this game's voice.</summary>
     internal string ChatLine(string body) => $"{ChatTag} {body}";
 
+    /// <summary>What the Tell button posts to the player who is up: the wrong-roll notice, or the prompt.</summary>
+    internal virtual string TellText => Table.Notice ?? Prompt;
+
+    /// <summary>What Stop does, under the Stop button of a game played in rounds.</summary>
+    internal virtual string StopHint => "Stop ends the round. Anyone without a roll is out.";
+
+    /// <summary>The line posted when the host stops a round: "Round 2 is closed." plus what the round decided,
+    /// for a game whose round has a result worth posting.</summary>
+    internal virtual string RoundClosedLine(int round) => $"Round {round} is closed.";
+
     /// <summary>The line a call button posts, so the host's app and every follower learn the call.</summary>
     internal string CallLine(Player p, string call) => ChatLine($"{p.Name} calls {call}.");
 

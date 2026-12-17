@@ -41,6 +41,7 @@ public sealed class AetherLoveBootstrap : IHostedService
     private readonly EchoWindow _echoWindow;
     private readonly SkinPreviewWindow _skinPreviewWindow;
     private readonly Os.AetherlingHostService _aetherlingHost;
+    private readonly Os.VenueGamesHostService? _venueGamesHost;
     private readonly Widgets.ModalHost _modalHost = new();
     private readonly Widgets.SelfieCaptureOverlay _selfieOverlay;
     private readonly ScreenRouter _router;
@@ -123,7 +124,9 @@ public sealed class AetherLoveBootstrap : IHostedService
         Services.Store.PremiumThemeService premiumThemes,
         Os.AetherlingHostService aetherlingHost,
         Os.AssetUpdateCoordinator assetUpdates,
-        Services.Assets.AssetSyncService assets)
+        Services.Assets.AssetSyncService assets,
+        // Registered in Debug builds only (see Plugin.cs). The default keeps a Release build starting without it.
+        Os.VenueGamesHostService? venueGamesHost = null)
     {
         _assetUpdates = assetUpdates;
         _assets = assets;
@@ -146,6 +149,7 @@ public sealed class AetherLoveBootstrap : IHostedService
         _echoWindow = echoWindow;
         _skinPreviewWindow = skinPreviewWindow;
         _aetherlingHost = aetherlingHost;
+        _venueGamesHost = venueGamesHost;
         _router = router;
         _config = config;
         _bootstrap = bootstrap;
@@ -395,6 +399,10 @@ public sealed class AetherLoveBootstrap : IHostedService
             if (phoneOn && _aetherlingHost.Overlay is { Visible: true } overlay)
             {
                 overlay.Draw();
+            }
+            if (phoneOn && _venueGamesHost?.Overlay is { Visible: true } venueOverlay)
+            {
+                venueOverlay.Draw();
             }
             if (io.FontGlobalScale != savedScale && !_fontScaleLeakLogged)
             {

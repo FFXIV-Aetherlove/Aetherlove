@@ -45,6 +45,7 @@ internal sealed partial class PetScreen
         "kindlev1" => (0.56f, 0.50f),
         "fizzv1" => (0.56f, 0.50f),
         "glistenv1" => (0.56f, 0.50f),
+        "reindeerv1" => (0.56f, 0.50f),
         _ => (0.90f, 0.45f),
     };
 

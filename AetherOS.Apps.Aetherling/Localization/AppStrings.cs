@@ -636,6 +636,9 @@ public static class AppStrings
         // added after update 2.7.2 (kit forms)
         ["os.aetherling_unlocks_shared_title"] = "Every colour",
         ["os.aetherling_unlock_shared_form"] = "Bonus form",
+
+        // added after update 2.9.0 (reindeer form)
+        ["os.aetherling_shell_reindeer"] = "Reindeer",
     };
 
     private static readonly IReadOnlyDictionary<string, string> De = new Dictionary<string, string>
@@ -1269,6 +1272,9 @@ public static class AppStrings
         // added after update 2.7.2 (kit forms)
         ["os.aetherling_unlocks_shared_title"] = "Alle Farben",
         ["os.aetherling_unlock_shared_form"] = "Bonusgestalt",
+
+        // added after update 2.9.0 (reindeer form)
+        ["os.aetherling_shell_reindeer"] = "Rentier",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Es = new Dictionary<string, string>
@@ -1902,6 +1908,9 @@ public static class AppStrings
         // added after update 2.7.2 (kit forms)
         ["os.aetherling_unlocks_shared_title"] = "Todos los colores",
         ["os.aetherling_unlock_shared_form"] = "Forma extra",
+
+        // added after update 2.9.0 (reindeer form)
+        ["os.aetherling_shell_reindeer"] = "Reno",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Fr = new Dictionary<string, string>
@@ -2535,6 +2544,9 @@ public static class AppStrings
         // added after update 2.7.2 (kit forms)
         ["os.aetherling_unlocks_shared_title"] = "Toutes les couleurs",
         ["os.aetherling_unlock_shared_form"] = "Forme bonus",
+
+        // added after update 2.9.0 (reindeer form)
+        ["os.aetherling_shell_reindeer"] = "Renne",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Pt = new Dictionary<string, string>
@@ -3168,6 +3180,9 @@ public static class AppStrings
         // added after update 2.7.2 (kit forms)
         ["os.aetherling_unlocks_shared_title"] = "Todas as cores",
         ["os.aetherling_unlock_shared_form"] = "Forma bónus",
+
+        // added after update 2.9.0 (reindeer form)
+        ["os.aetherling_shell_reindeer"] = "Rena",
     };
 
     private static readonly IReadOnlyDictionary<string, string> Ru = new Dictionary<string, string>
@@ -3801,6 +3816,9 @@ public static class AppStrings
         // added after update 2.7.2 (kit forms)
         ["os.aetherling_unlocks_shared_title"] = "Все цвета",
         ["os.aetherling_unlock_shared_form"] = "Бонусный облик",
+
+        // added after update 2.9.0 (reindeer form)
+        ["os.aetherling_shell_reindeer"] = "Северный олень",
     };
 
     public static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Packs =

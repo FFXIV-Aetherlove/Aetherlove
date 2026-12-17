@@ -45,7 +45,9 @@ internal sealed partial class BlackjackScreen
     {
         _host = host;
         _storage = storage;
-        _draft = storage.Get<BlackjackRulesDto>(RulesKey) is { } saved && BlackjackCards.Valid(saved) ? saved : BlackjackRulesDto.Default;
+        _draft = storage.Get<BlackjackRulesDto>(RulesKey) is { } saved && BlackjackCards.Valid(saved)
+            ? Offered(saved)
+            : BlackjackRulesDto.Default;
         _tourSeen = storage.Get<bool?>(TourKey) == true;
         _tour = new BlackjackTour(() =>
         {
@@ -350,12 +352,8 @@ internal sealed partial class BlackjackScreen
         {
             return;
         }
-        var parts = table.Seats.Where(s => s.InRound).Select(s => s.Net switch
-        {
-            > 0 => $"{s.Name} gets {s.Net} gil",
-            < 0 => $"{s.Name} owes {-s.Net} gil",
-            _ => $"{s.Name} gets nothing back",
-        });
+        var parts = table.Seats.Where(s => s.InRound)
+            .Select(s => s.Net > 0 ? $"{s.Name} gets {s.Net} gil" : $"{s.Name} gets nothing back");
         _host.Announce(AnnounceChannel.Party, $"{ChatProtocol.Tag("BJ")} Round {table.Round}: {string.Join(", ", parts)}.");
     }
 

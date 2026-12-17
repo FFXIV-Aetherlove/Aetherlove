@@ -13,12 +13,25 @@ namespace AetherOS.Apps.VenueGames.Screens;
 internal sealed partial class BlackjackScreen
 {
     private static readonly string[] ModeLabels = ["American", "European"];
-    private static readonly string[] DeckLabels = ["1", "2", "4", "6", "8"];
-    private static readonly byte[] DeckCounts = [1, 2, 4, 6, 8];
-    private static readonly string[] PayoutLabels = ["3 to 2", "6 to 5"];
+    private static readonly string[] PayoutLabels = ["100%", "150%", "200%"];
+    private static readonly BlackjackPayout[] Payouts = [BlackjackPayout.EvenMoney, BlackjackPayout.ThreeToTwo, BlackjackPayout.TwoToOne];
     private static readonly string[] Soft17Labels = ["Stands", "Hits"];
-    private static readonly string[] DoubleLabels = ["Any two cards", "9 to 11", "10 and 11"];
-    private static readonly string[] HandLabels = ["1", "2", "3", "4"];
+
+    /// <summary>A saved draft brought to what the setup offers: a two-deck shoe, and 100% for a payout no longer
+    /// offered (6 to 5).</summary>
+    private static BlackjackRulesDto Offered(BlackjackRulesDto rules) => rules with
+    {
+        Decks = BlackjackCards.ShoeDecks,
+        Payout = Array.IndexOf(Payouts, rules.Payout) >= 0 ? rules.Payout : BlackjackPayout.EvenMoney,
+    };
+
+    private static int PayoutPercent(BlackjackPayout payout) => payout switch
+    {
+        BlackjackPayout.ThreeToTwo => 150,
+        BlackjackPayout.SixToFive => 120,
+        BlackjackPayout.TwoToOne => 200,
+        _ => 100,
+    };
 
     private void DrawRulesEditor(OsAppContext ctx, float width)
     {
@@ -33,7 +46,7 @@ internal sealed partial class BlackjackScreen
             }
             VgUi.Wrapped(ctx, rules.Variant == BlackjackVariant.American
                 ? "The dealer takes a second card face down and checks it for blackjack before anyone plays."
-                : "The dealer takes a second card after everyone plays. A dealer blackjack also takes doubles and splits.",
+                : "The dealer takes a second card after everyone plays.",
                 VgArt.Hint, w);
 
             var stake = rules.Stake;
@@ -41,19 +54,14 @@ internal sealed partial class BlackjackScreen
             VgUi.Number(ctx, "Gil per hand", "bjStake", ref stake, 1, BlackjackCards.MaxStake, w);
             rules = rules with { Stake = stake };
 
-            var decks = Math.Max(0, Array.IndexOf(DeckCounts, rules.Decks));
-            VgUi.Label(ctx, "Decks in the shoe");
-            if (VgUi.Choice(ctx, "bjDecks", DeckLabels, ref decks, w))
-            {
-                rules = rules with { Decks = DeckCounts[decks] };
-            }
-
-            var payout = (int)rules.Payout;
+            var payout = Math.Max(0, Array.IndexOf(Payouts, rules.Payout));
             VgUi.Label(ctx, "Blackjack pays");
             if (VgUi.Choice(ctx, "bjPayout", PayoutLabels, ref payout, w))
             {
-                rules = rules with { Payout = (BlackjackPayout)payout };
+                rules = rules with { Payout = Payouts[payout] };
             }
+            var back = rules.Stake + (long)rules.Stake * PayoutPercent(rules.Payout) / 100;
+            VgUi.Wrapped(ctx, $"A blackjack on a {Gil(ctx, rules.Stake)} gil bet gets {Gil(ctx, back)} gil back.", VgArt.Hint, w);
 
             var soft17 = rules.DealerHitsSoft17 ? 1 : 0;
             VgUi.Label(ctx, "Dealer on soft 17");
@@ -61,42 +69,8 @@ internal sealed partial class BlackjackScreen
             {
                 rules = rules with { DealerHitsSoft17 = soft17 == 1 };
             }
-
-            var doubling = (int)rules.Double;
-            VgUi.Label(ctx, "Double on");
-            if (VgUi.Choice(ctx, "bjDouble", DoubleLabels, ref doubling, w))
-            {
-                rules = rules with { Double = (BlackjackDoubleRule)doubling };
-            }
-
-            var hands = rules.MaxHands - 1;
-            VgUi.Label(ctx, "Most hands after splits");
-            if (VgUi.Choice(ctx, "bjHands", HandLabels, ref hands, w))
-            {
-                rules = rules with { MaxHands = (byte)(hands + 1) };
-            }
-            VgUi.Wrapped(ctx, "1 means no splits.", VgArt.Hint, w);
-
-            ImGui.Dummy(new Vector2(0f, ctx.Px(4f)));
-            rules = Toggle(ctx, "Double after a split", "bjDas", rules.DoubleAfterSplit, rules, (r, v) => r with { DoubleAfterSplit = v });
-            rules = Toggle(ctx, "Split aces again", "bjRsa", rules.ResplitAces, rules, (r, v) => r with { ResplitAces = v });
-            rules = Toggle(ctx, "Hit split aces", "bjHsa", rules.HitSplitAces, rules, (r, v) => r with { HitSplitAces = v });
-            rules = Toggle(ctx, "Late surrender", "bjSur", rules.LateSurrender, rules, (r, v) => r with { LateSurrender = v });
-            rules = Toggle(ctx, "Insurance", "bjIns", rules.Insurance, rules, (r, v) => r with { Insurance = v });
             _draft = rules;
         });
-    }
-
-    private static BlackjackRulesDto Toggle(OsAppContext ctx, string label, string id, bool value, BlackjackRulesDto rules,
-                                            Func<BlackjackRulesDto, bool, BlackjackRulesDto> set)
-    {
-        var on = value;
-        if (ImGui.Checkbox(UiText.T(ctx, label) + "##" + id, ref on))
-        {
-            rules = set(rules, on);
-        }
-        HandOnHover();
-        return rules;
     }
 
     private void DrawRulesPage(OsAppContext ctx, float width)
@@ -158,14 +132,13 @@ internal sealed partial class BlackjackScreen
         var parts = new[]
         {
             rules.Variant == BlackjackVariant.American ? "American" : "European",
-            rules.Decks == 1 ? "1 deck" : $"{rules.Decks} decks",
-            rules.Payout == BlackjackPayout.ThreeToTwo ? "blackjack pays 3 to 2" : "blackjack pays 6 to 5",
+            $"blackjack pays {PayoutPercent(rules.Payout)}%",
             rules.DealerHitsSoft17 ? "dealer hits soft 17" : "dealer stands on soft 17",
         };
         return string.Join(", ", parts.Select(part => UiText.T(ctx, part))) + ".";
     }
 
-    private static string Gil(OsAppContext ctx, int amount) => amount.ToString("N0", ctx.Culture);
+    private static string Gil(OsAppContext ctx, long amount) => amount.ToString("N0", ctx.Culture);
 
     private void DrawHostControls(OsAppContext ctx, BlackjackTableDto table, float width)
     {
@@ -174,7 +147,6 @@ internal sealed partial class BlackjackScreen
             case BlackjackPhase.Betting:
                 DrawBetting(ctx, table, width);
                 break;
-            case BlackjackPhase.Insurance:
             case BlackjackPhase.Playing:
                 DrawHostDuringPlay(ctx, table, width);
                 break;
@@ -190,7 +162,7 @@ internal sealed partial class BlackjackScreen
         var between = table.Phase is BlackjackPhase.Betting or BlackjackPhase.Settled;
         if (VgUi.Button(ctx, "Change the rules", half, enabled: between))
         {
-            _draft = table.Rules;
+            _draft = Offered(table.Rules);
             _editingRules = true;
         }
         ImGui.SameLine(0f, gap);
@@ -263,29 +235,24 @@ internal sealed partial class BlackjackScreen
 
     private void DrawHostDuringPlay(OsAppContext ctx, BlackjackTableDto table, float width)
     {
-        string? waitingOn = table.Phase == BlackjackPhase.Insurance
-            ? string.Join(", ", table.Seats.Where(s => s.InRound && s.Insurance is null).Select(s => s.Name))
-            : table.TurnSeat >= 0 && table.TurnSeat < table.Seats.Length ? table.Seats[table.TurnSeat].Name : null;
+        var waitingOn = table.TurnSeat >= 0 && table.TurnSeat < table.Seats.Length ? table.Seats[table.TurnSeat].Name : null;
         if (string.IsNullOrEmpty(waitingOn))
         {
             return;
         }
         VgUi.Card(ctx, width, w =>
         {
-            VgUi.Wrapped(ctx, table.Phase == BlackjackPhase.Insurance
-                ? $"Waiting for insurance: {waitingOn}."
-                : $"Waiting for {waitingOn}.", VgArt.Body, w);
+            VgUi.Wrapped(ctx, $"Waiting for {waitingOn}.", VgArt.Body, w);
             VgUi.Wrapped(ctx, "If a player is away, skip them. Their hand stands.", VgArt.Hint, w);
-            if (VgUi.Button(ctx, table.Phase == BlackjackPhase.Insurance ? "Skip insurance##bjSkip" : $"Skip {waitingOn}##bjSkip", w,
-                    enabled: _calls == 0))
+            if (VgUi.Button(ctx, $"Skip {waitingOn}##bjSkip", w, enabled: _calls == 0))
             {
                 Call("BlackjackSkipAsync", [table.TableId]);
             }
         });
     }
 
-    /// <summary>What to trade back to each player: their stake and winnings, or what they still owe for doubles,
-    /// splits and insurance they lost. A Traded switch per player keeps count while the host trades.</summary>
+    /// <summary>What to trade back to each player: their stake and winnings. A Traded switch per player keeps count
+    /// while the host trades.</summary>
     private void DrawPayouts(OsAppContext ctx, BlackjackTableDto table, float width)
     {
         if (!SettleShown())
@@ -297,12 +264,7 @@ internal sealed partial class BlackjackScreen
         {
             foreach (var seat in table.Seats.Where(s => s.InRound))
             {
-                var line = seat.Net switch
-                {
-                    > 0 => $"Pay {seat.Name} {Gil(ctx, seat.Net)} gil.",
-                    < 0 => $"{seat.Name} owes you {Gil(ctx, -seat.Net)} gil.",
-                    _ => $"Nothing to trade with {seat.Name}.",
-                };
+                var line = seat.Net > 0 ? $"Pay {seat.Name} {Gil(ctx, seat.Net)} gil." : $"Nothing to trade with {seat.Name}.";
                 VgUi.Wrapped(ctx, line, seat.Net > 0 ? VgArt.Accent : VgArt.Body, w);
                 if (seat.Net != 0 && DrawToggleSwitch($"##bjDone{seat.SeatId}", UiText.T(ctx, seat.Settled ? "Traded" : "Not traded yet"), seat.Settled))
                 {
@@ -344,13 +306,9 @@ internal sealed partial class BlackjackScreen
                         me.Paid ? VgArt.Accent : VgArt.Hint, w);
                 });
                 break;
-            case BlackjackPhase.Insurance when me.InRound && me.Insurance is null:
-                DrawInsurance(ctx, table, width);
-                break;
             case BlackjackPhase.Playing when table.TurnSeat == index:
                 DrawActions(ctx, table, width);
                 break;
-            case BlackjackPhase.Insurance:
             case BlackjackPhase.Playing:
                 VgUi.Card(ctx, width, w =>
                 {
@@ -364,12 +322,8 @@ internal sealed partial class BlackjackScreen
                 {
                     using (ctx.HeadingFont?.Push())
                     {
-                        VgUi.Wrapped(ctx, me.Net switch
-                        {
-                            > 0 => $"{table.HostName} pays you {Gil(ctx, me.Net)} gil.",
-                            < 0 => $"You owe {table.HostName} {Gil(ctx, -me.Net)} gil.",
-                            _ => "Nothing to trade this round.",
-                        }, me.Net > 0 ? UiColors.SparkGold : VgArt.Body, w);
+                        VgUi.Wrapped(ctx, me.Net > 0 ? $"{table.HostName} pays you {Gil(ctx, me.Net)} gil." : "Nothing to trade this round.",
+                            me.Net > 0 ? UiColors.SparkGold : VgArt.Body, w);
                     }
                     if (me.Net != 0)
                     {
@@ -400,35 +354,10 @@ internal sealed partial class BlackjackScreen
         }
     }
 
-    private void DrawInsurance(OsAppContext ctx, BlackjackTableDto table, float width)
-    {
-        var cost = table.Rules.Stake / 2;
-        VgUi.Card(ctx, width, w =>
-        {
-            VgUi.Wrapped(ctx, "The dealer shows an ace. Insurance pays 2 to 1 if the dealer has blackjack.", VgArt.Body, w);
-            VgUi.Wrapped(ctx, $"Insurance costs {Gil(ctx, cost)} gil. You settle it with the host after the round.", VgArt.Hint, w);
-            var gap = ctx.Px(6f);
-            var half = (w - gap) * 0.5f;
-            var ready = DealSettled();
-            if (VgUi.Button(ctx, "Take insurance", half, primary: true, enabled: ready && _calls == 0))
-            {
-                Call("BlackjackInsureAsync", [table.TableId, true]);
-            }
-            ImGui.SameLine(0f, gap);
-            if (VgUi.Button(ctx, "No insurance", half, enabled: ready && _calls == 0))
-            {
-                Call("BlackjackInsureAsync", [table.TableId, false]);
-            }
-        }, VgArt.Accent with { W = 0.6f });
-    }
-
     private static readonly (BlackjackAction Action, string Label)[] ActionLabels =
     [
         (BlackjackAction.Hit, "Hit"),
         (BlackjackAction.Stand, "Stand"),
-        (BlackjackAction.Double, "Double"),
-        (BlackjackAction.Split, "Split"),
-        (BlackjackAction.Surrender, "Surrender"),
     ];
 
     private void DrawActions(OsAppContext ctx, BlackjackTableDto table, float width)
@@ -438,11 +367,6 @@ internal sealed partial class BlackjackScreen
             using (ctx.HeadingFont?.Push())
             {
                 VgUi.Wrapped(ctx, "Your turn", VgArt.Accent, w);
-            }
-            var me = table.Seats[table.TurnSeat];
-            if (me.Hands.Length > 1)
-            {
-                VgUi.Wrapped(ctx, $"Hand {table.TurnHand + 1} of {me.Hands.Length}", VgArt.Hint, w);
             }
             var ready = DealSettled();
             var shown = ActionLabels.Where(a => table.Allowed.Contains(a.Action)).ToArray();
@@ -456,19 +380,11 @@ internal sealed partial class BlackjackScreen
                     ImGui.SameLine(0f, gap);
                 }
                 var (action, label) = shown[i];
-                var extra = action is BlackjackAction.Double or BlackjackAction.Split
-                    ? $" (+{Gil(ctx, table.Rules.Stake)} gil)"
-                    : "";
-                if (VgUi.Button(ctx, UiText.T(ctx, label) + extra + $"##bjAct{(int)action}", bw,
-                        primary: action is BlackjackAction.Hit or BlackjackAction.Stand, enabled: ready && _calls == 0))
+                if (VgUi.Button(ctx, UiText.T(ctx, label) + $"##bjAct{(int)action}", bw, primary: true,
+                        enabled: ready && _calls == 0))
                 {
                     Call("BlackjackActAsync", [table.TableId, action]);
                 }
-            }
-            if (shown.Any(a => a.Action is BlackjackAction.Double or BlackjackAction.Split))
-            {
-                VgUi.Wrapped(ctx, "Double and split put another stake on the table. You settle it with the host after the round.",
-                    VgArt.Hint, w);
             }
         }, VgArt.Accent with { W = 0.6f });
         // The felt can push the buttons out of view, so the page scrolls to them once per new turn.

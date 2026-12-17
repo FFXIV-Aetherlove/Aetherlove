@@ -86,6 +86,7 @@ public sealed class RealtorApp : IAetherApp, IAppSettings
     public Vector4 TileBottom => new(0.52f, 0.22f, 0.10f, 1f);
     public int Badge => _estateView.AtRiskCount;
     public bool HasSurface => true;
+    public bool RequiresConnection => true;
 
     public System.Collections.Generic.IReadOnlyDictionary<string, System.Collections.Generic.IReadOnlyDictionary<string, string>> Strings => Localization.AppStrings.Packs;
 

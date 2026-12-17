@@ -4,17 +4,26 @@ namespace AetherLove.Shared.VenueGames;
 
 /// <summary>How the dealer's second card works. American: the dealer takes a face-down card at once and checks it
 /// for blackjack before anyone plays. European: the dealer takes the second card only after every player is
-/// done, and a dealer blackjack then takes every stake on the table, doubles and splits included.</summary>
+/// done.</summary>
 public enum BlackjackVariant : byte
 {
     American = 0,
     European = 1,
 }
 
+/// <summary>What a player blackjack wins on top of the stake. Append-only: <see cref="SixToFive"/> is no longer
+/// offered but keeps its number.</summary>
 public enum BlackjackPayout : byte
 {
+    /// <summary>150%: a 1,000 gil stake comes back as 2,500.</summary>
     ThreeToTwo = 0,
     SixToFive = 1,
+
+    /// <summary>100%: a 1,000 gil stake comes back as 2,000.</summary>
+    EvenMoney = 2,
+
+    /// <summary>200%: a 1,000 gil stake comes back as 3,000.</summary>
+    TwoToOne = 3,
 }
 
 /// <summary>Which two-card totals may double.</summary>
@@ -75,7 +84,10 @@ public enum BlackjackError : byte
 }
 
 /// <summary>A table's rules, set by the host between rounds. <see cref="Stake"/> is the gil each player hands the
-/// host before a round; the app never moves gil, it only keeps the count.</summary>
+/// host before a round; the app never moves gil, it only keeps the count. Players only hit and stand, and the shoe
+/// always holds <see cref="BlackjackCards.ShoeDecks"/> decks: the server ignores <see cref="Decks"/>, <see cref="Double"/>, <see cref="DoubleAfterSplit"/>, <see cref="MaxHands"/>, <see cref="ResplitAces"/>,
+/// <see cref="HitSplitAces"/>, <see cref="LateSurrender"/> and <see cref="Insurance"/>, which stay on the wire so
+/// an older phone still reads the table.</summary>
 public sealed record BlackjackRulesDto(
     BlackjackVariant Variant,
     byte Decks,
@@ -91,8 +103,8 @@ public sealed record BlackjackRulesDto(
     int Stake)
 {
     public static BlackjackRulesDto Default { get; } = new(
-        BlackjackVariant.American, 6, false, BlackjackPayout.ThreeToTwo, BlackjackDoubleRule.AnyTwo,
-        true, 4, false, false, false, true, 10_000);
+        BlackjackVariant.American, BlackjackCards.ShoeDecks, false, BlackjackPayout.EvenMoney, BlackjackDoubleRule.AnyTwo,
+        false, 1, false, false, false, false, 10_000);
 }
 
 /// <summary>One hand. Cards are <see cref="BlackjackCards"/> codes. <see cref="Stake"/> is the gil riding on it,
@@ -108,9 +120,9 @@ public sealed record BlackjackHandDto(
     bool Soft,
     int Returned);
 
-/// <summary>A player at the table. <see cref="Insurance"/> is null until they decide, 0 when they declined.
-/// <see cref="Net"/> is the gil the host hands them after the round, their own stake included (negative: what
-/// they still owe the host for doubles, splits or insurance they lost).</summary>
+/// <summary>A player at the table. <see cref="Insurance"/> is always null and a hand's <c>Doubled</c> always
+/// false: both stay on the wire for older phones. <see cref="Net"/> is the gil the host hands them after the
+/// round, their own stake included.</summary>
 public sealed record BlackjackSeatDto(
     Guid SeatId,
     string Name,
@@ -149,6 +161,10 @@ public sealed record BlackjackReplyDto(BlackjackTableDto? Table, Guid? SeatId, B
 public static class BlackjackCards
 {
     public const int MaxSeats = 7;
+
+    /// <summary>Every shoe holds two decks. <see cref="BlackjackRulesDto.Decks"/> stays on the wire for older
+    /// phones and is ignored.</summary>
+    public const int ShoeDecks = 2;
     public const int MaxNameLength = 32;
     public const int MaxStake = 999_999_999;
     public const int CodeLength = 5;

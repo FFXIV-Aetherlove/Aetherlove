@@ -183,6 +183,7 @@ public sealed class Plugin : IDalamudPlugin
         services.AddSingleton<Services.Echo.EchoStateService>();
         services.AddSingleton<Services.Together.TogetherStateService>();
         services.AddSingleton<Services.VenueGames.BlackjackPushes>();
+        services.AddSingleton<Services.VenueGames.PokerPushes>();
         services.AddSingleton<Services.Together.WayfinderRunStateService>();
         services.AddSingleton<Services.Together.LumiRaceRunStateService>();
         services.AddSingleton<Services.Translation.TranslationService>();
@@ -426,7 +427,6 @@ public sealed class Plugin : IDalamudPlugin
             sp.GetRequiredService<Services.Market.MarketUserStore>(),
             sp.GetRequiredService<Services.Market.MarketAlertStore>(),
             sp.GetRequiredService<AetherOS.Apps.Market.IMarketDesk>()));
-        services.AddSingleton<Services.Realtor.PaissaClient>();
         services.AddSingleton<Services.Realtor.RealtorDataService>();
         services.AddSingleton<AetherOS.Sdk.IAetherApp>(sp => new AetherOS.Apps.Realtor.RealtorApp(
             () => Services.Localization.Loc.T("os.app_realtor"),
@@ -519,7 +519,8 @@ public sealed class Plugin : IDalamudPlugin
             () => Services.Localization.Loc.T("os.app_calculator"),
             sp.GetRequiredService<AetherOS.Sdk.IAppCapabilities>()));
 #if DEBUG
-        // Venue Games is held back from Release builds until it has been tested in game.
+        // Venue Games is held back from Release builds until it has been tested in game. Nothing outside this
+        // block may require VenueGamesHostService, or a Release build fails to start.
         services.AddSingleton<Os.VenueGamesHostService>();
         services.AddSingleton<AetherOS.Sdk.IAetherApp>(sp => new AetherOS.Apps.VenueGames.VenueGamesApp(
             () => Services.Localization.Loc.T("os.app_venuegames"),

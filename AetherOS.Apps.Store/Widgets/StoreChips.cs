@@ -37,6 +37,13 @@ internal static class StoreChips
             dl.AddRectFilled(plateTl, plateBr, OsDrawShared.Black(0.55f), (plateBr.Y - plateTl.Y) * 0.5f);
         }
 
+        if (IsFree(paid, original))
+        {
+            var freeText = Loc.T("os.store_price_free");
+            dl.AddText(font, fontSize, new Vector2(x, tl.Y), ImGui.GetColorU32(GoldColor), freeText);
+            return StoreChips.MeasureAt(freeText, fontSize).X;
+        }
+
         IconDraw.AddCentered(dl, FontAwesomeIcon.Bolt, iconPx,
             new Vector2(x + iconPx * 0.5f, tl.Y + fontSize * 0.52f), ImGui.GetColorU32(GoldColor));
         x += iconPx + Px(4f) * scale;
@@ -65,6 +72,10 @@ internal static class StoreChips
     public static float Measure(int paid, int original, float scale = 1f)
     {
         var fontSize = ImGui.GetFontSize() * scale;
+        if (IsFree(paid, original))
+        {
+            return MeasureAt(Loc.T("os.store_price_free"), fontSize).X;
+        }
         var width = Px(11f) * scale + Px(4f) * scale + MeasureAt(paid.ToString("N0"), fontSize).X;
         if (original > paid)
         {
@@ -72,6 +83,10 @@ internal static class StoreChips
         }
         return width;
     }
+
+    /// <summary>A product listed at 0 sparks reads "Free". The free first skin is not this: it keeps its
+    /// struck-through list price beside the 0.</summary>
+    private static bool IsFree(int paid, int original) => paid == 0 && original == 0;
 
     /// <summary>The tilted "-N%" sticker.</summary>
     public static void SaleBadge(ImDrawListPtr dl, Vector2 center, int percent)

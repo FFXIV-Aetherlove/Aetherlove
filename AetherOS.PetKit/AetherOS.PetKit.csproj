@@ -14,4 +14,7 @@
     <InternalsVisibleTo Include="AetherOS.Apps.Racer" />
     <InternalsVisibleTo Include="AetherLovePlugin" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Rendering/LineArt/CreatureForms.json" LogicalName="AetherOS.CreatureForms.json" />
+  </ItemGroup>
 </Project>

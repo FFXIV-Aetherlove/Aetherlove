@@ -35,6 +35,7 @@ internal sealed class DistrictScreen
     private string _districtName = "";
     private volatile List<PaissaPlot>? _plots;
     private int _generation;
+    private int _seenRevision;
 
     public DistrictScreen(RealtorDataService data, RealtorFilters filters, LotteryClock clock,
         RealtorSettings settings, Action back)
@@ -64,6 +65,7 @@ internal sealed class DistrictScreen
 
     private void Refresh()
     {
+        _seenRevision = _data.Revision;
         if (_worldId == 0)
         {
             return;
@@ -94,6 +96,10 @@ internal sealed class DistrictScreen
 
     public void Draw(OsAppContext ctx)
     {
+        if (_data.Revision != _seenRevision)
+        {
+            Refresh();
+        }
         _entrance.BeginFrame();
         if (RealtorHeader.Draw($"{_districtName} · {_worldName}"))
         {

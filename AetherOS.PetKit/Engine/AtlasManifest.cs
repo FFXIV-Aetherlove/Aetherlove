@@ -197,6 +197,18 @@ public sealed class AtlasManifest
         return (scale, offset, rot);
     }
 
+    /// <summary>This shell's layer override for one worn item, the item's entry over the slot's like
+    /// <see cref="FitFor"/>. Null when neither sets one.</summary>
+    public bool? BehindFor(string slot, string name)
+    {
+        if (Fit.TryGetValue(name, out var item) && item?.Behind is { } itemBehind)
+        {
+            return itemBehind;
+        }
+
+        return Fit.TryGetValue(slot, out var slotFit) ? slotFit?.Behind : null;
+    }
+
     /// <summary>Species multiplier on the dynamic mouth's size; the young forms run smaller.</summary>
     [JsonPropertyName("mouthScale")]
     public float MouthScale { get; set; } = 1f;
@@ -354,6 +366,11 @@ public sealed class FitDef
     /// redraw, not a fit.</summary>
     [JsonPropertyName("rot")]
     public float? Rot { get; set; }
+
+    /// <summary>The layer of an atlas item's pieces on this shell, over each piece's own: false draws
+    /// worn ears in front where the shell's own ears or frill would hide them. Unset keeps the def's.</summary>
+    [JsonPropertyName("behind")]
+    public bool? Behind { get; set; }
 }
 
 /// <summary>The arm the hand rig draws: what shape sits between the shoulder pin and the hand,

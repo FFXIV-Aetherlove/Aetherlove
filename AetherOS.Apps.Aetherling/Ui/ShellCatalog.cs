@@ -3,11 +3,16 @@ using System.Collections.Generic;
 
 namespace AetherOS.Apps.Aetherling.Ui;
 
-/// <summary>The client's shell roster: store ref to asset folder and display name. Names are the
-/// creatures' own, literal English like <c>ReactionDef</c> names, identical in every language.</summary>
+/// <summary>The client's shell roster: store ref to asset folder and display name. An earned form's name is
+/// the creature's own, literal English like <c>ReactionDef</c> names, identical in every language. A form
+/// named after an animal (the Reindeer) carries a string key instead, because that word has a translation.</summary>
 internal static class ShellCatalog
 {
-    internal readonly record struct ShellDef(string Ref, string Folder, string Name);
+    internal readonly record struct ShellDef(string Ref, string Folder, string Name, string NameKey = "")
+    {
+        /// <summary>The name to show: the translated one when the form has a key, the creature's own otherwise.</summary>
+        public string Label(Func<string, string> localize) => NameKey.Length > 0 ? localize(NameKey) : Name;
+    }
 
     /// <summary>Every drawn shell, in roster order.</summary>
     public static readonly IReadOnlyList<ShellDef> All =
@@ -37,6 +42,7 @@ internal static class ShellCatalog
         new("shell-kindlev1", "kindlev1", "Kindle"),
         new("shell-fizzv1", "fizzv1", "Fizz"),
         new("shell-glistenv1", "glistenv1", "Glisten"),
+        new("shell-reindeerv1", "reindeerv1", "Reindeer", "os.aetherling_shell_reindeer"),
     ];
 
     public static ShellDef? Find(string itemRef)

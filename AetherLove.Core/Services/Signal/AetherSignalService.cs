@@ -719,9 +719,20 @@ public sealed class AetherSignalService : IAsyncDisposable
         RegisterEchoHandlers(hub);
         RegisterTogetherHandlers(hub);
 
+        var realtor = _services.GetRequiredService<Services.Realtor.RealtorDataService>();
+        hub.On<Shared.Housing.HousingPlotsChangedPushDto>("HousingPlotsChanged", realtor.ApplyPush);
+        hub.Reconnected += _ =>
+        {
+            realtor.Invalidate();
+            return Task.CompletedTask;
+        };
+
         var blackjack = _services.GetRequiredService<Services.VenueGames.BlackjackPushes>();
         hub.On<Shared.VenueGames.BlackjackTableDto>("BlackjackTable", blackjack.RaiseTable);
         hub.On<Guid>("BlackjackClosed", blackjack.RaiseClosed);
+        var poker = _services.GetRequiredService<Services.VenueGames.PokerPushes>();
+        hub.On<Shared.VenueGames.PokerTableDto>("PokerTable", poker.RaiseTable);
+        hub.On<Guid>("PokerClosed", poker.RaiseClosed);
         hub.Reconnected += _ =>
         {
             blackjack.RaiseReconnected();

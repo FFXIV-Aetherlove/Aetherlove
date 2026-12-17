@@ -1229,11 +1229,13 @@ public sealed class PetRuntime
         // and simply turns slower; which channels the clip actually animates is decided from the
         // pose table rather than from the clip's name, which is what keeps a wingbeat alive
         // through a blink.
-        var beat = _lineMotion.Advance(target, _lineDt, _lineTick);
+        // A data-drawn form animates its own parts off this clock, so reduced motion stops the clock for it.
+        var lineDt = _reduceMotion && CreatureLineArt.Has(shell) ? 0f : _lineDt;
+        var beat = _lineMotion.Advance(target, lineDt, _lineTick);
         target = LineArtDispatch.WithAmbient(shell, target, _animator.CurrentFrames.ToArray(), beat,
             out var clipDrives, out var driven);
         _lineMotion.RecordDriven(clipDrives, driven);
-        (_lineBody, _lineTrim) = _lineMotion.Step(target, LineArtDispatch.StuffFor(shell), _lineDt, _lineTick);
+        (_lineBody, _lineTrim) = _lineMotion.Step(target, LineArtDispatch.StuffFor(shell), lineDt, _lineTick);
 
         // The face, solved out here so nothing in LineArt/ knows what a cell is.
         (_lineEye, _lineBlush) = LineArtDispatch.FaceAt(shell, _lineCell, _lineNext, _linePhase);

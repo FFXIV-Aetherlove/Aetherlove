@@ -31,7 +31,7 @@ public sealed class StoreApp : IAetherApp
     private readonly StoreCart _cart;
     private readonly StoreWishlist _wishlist;
     private readonly StoreMediaCache _media;
-    private readonly PhoneSkinsIntro _intro;
+    private readonly FreeSkinNotice _freeSkin;
     private readonly HomeScreen _home;
     private readonly BrowseScreen _browse;
     private readonly DetailScreen _detail;
@@ -58,7 +58,7 @@ public sealed class StoreApp : IAetherApp
         _wishlist = new StoreWishlist(caps.Storage("store"));
         _media = new StoreMediaCache(host, System.IO.Path.Combine(caps.Storage("store").Directory, "MediaCache"));
         _boosts = new BoostsSheet(_host, _state);
-        _intro = new PhoneSkinsIntro(caps.Storage("store"), OpenSkinsShelf);
+        _freeSkin = new FreeSkinNotice(caps.Storage("store"));
         _home = new HomeScreen(
             _state, _media, _cart, caps.Storage("store"), OpenDetail, OpenBrowse, AddedToCart, _boosts.Open);
         _browse = new BrowseScreen(_state, _media, OpenDetail);
@@ -127,14 +127,6 @@ public sealed class StoreApp : IAetherApp
         var seed = slash < 0 ? null : path[(slash + 1)..];
         _view = View.Browse;
         _browse.OpenDeepLink(categoryKey, seed);
-    }
-
-    /// <summary>The skins shelf, the way the intro notice and the Settings button both reach it: by the
-    /// shelf's stable key, resolved against the category tree like any other deep link.</summary>
-    private void OpenSkinsShelf()
-    {
-        _view = View.Browse;
-        _browse.OpenDeepLink(PhoneSkinsIntro.SkinsCategoryKey, null);
     }
 
     /// <summary>Only the server knows which row carries a given kind and ref, so the page opens once the
@@ -295,7 +287,7 @@ public sealed class StoreApp : IAetherApp
         }
 
         _boosts.Draw();
-        _intro.Draw(_state);
+        _freeSkin.Draw(_view == View.Detail ? _detail.Product : null);
     }
 
     private void DrawHeader(OsAppContext ctx)

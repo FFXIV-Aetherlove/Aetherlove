@@ -46,6 +46,7 @@ internal sealed class HomeScreen
     private volatile bool _loading;
     private volatile bool _failed;
     private int _generation;
+    private int _seenRevision;
 
     public HomeScreen(RealtorDataService data, RealtorFilters filters, LotteryClock clock, RealtorSettings settings,
         IEstateWatch estates, Action openWorldPick,
@@ -86,16 +87,22 @@ internal sealed class HomeScreen
         StartFetch();
     }
 
-    private void StartFetch()
+    /// <summary>Loads the chosen world. A quiet fetch is the re-read after a live push: it shows no loading
+    /// state and keeps what is on screen when the read fails.</summary>
+    private void StartFetch(bool quiet = false)
     {
+        _seenRevision = _data.Revision;
         if (_worldName.Length == 0)
         {
             return;
         }
         var generation = Interlocked.Increment(ref _generation);
         var worldName = _worldName;
-        _loading = true;
-        _failed = false;
+        if (!quiet)
+        {
+            _loading = true;
+            _failed = false;
+        }
         _ = Task.Run(async () =>
         {
             try
@@ -104,14 +111,14 @@ internal sealed class HomeScreen
                 var world = worlds?.Find(w => string.Equals(w.Name, worldName, StringComparison.OrdinalIgnoreCase));
                 if (world is null)
                 {
-                    if (generation == _generation)
+                    if (generation == _generation && !quiet)
                     {
                         _failed = true;
                     }
                     return;
                 }
                 var detail = await _data.GetWorldAsync(world.Id, CancellationToken.None).ConfigureAwait(false);
-                if (generation == _generation)
+                if (generation == _generation && (detail is not null || !quiet))
                 {
                     _worldId = world.Id;
                     _detail = detail;
@@ -121,7 +128,7 @@ internal sealed class HomeScreen
             catch (Exception ex)
             {
                 UiHost.Log.Debug($"[Realtor] Home fetch failed: {ex.Message}");
-                if (generation == _generation)
+                if (generation == _generation && !quiet)
                 {
                     _failed = true;
                 }
@@ -145,6 +152,10 @@ internal sealed class HomeScreen
 
     public void Draw(OsAppContext ctx)
     {
+        if (_data.Revision != _seenRevision && !_loading)
+        {
+            StartFetch(quiet: true);
+        }
         _entrance.BeginFrame();
         var t = ThemeService.Current;
         var winW = ImGui.GetWindowSize().X;

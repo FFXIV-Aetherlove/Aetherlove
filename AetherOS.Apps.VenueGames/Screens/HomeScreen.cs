@@ -17,16 +17,21 @@ internal sealed class HomeScreen
     private readonly Action<Table> _openTable;
     private readonly Func<Table?> _followed;
     private readonly Action _openBlackjack;
+    private readonly Action _openBingo;
+    private readonly Action _openPoker;
     private bool _scrollToTop;
     private bool _helpOpen;
     private float _helpPanelHeight;
 
-    internal HomeScreen(IReadOnlyList<Table> tables, Action<Table> openTable, Func<Table?> followed, Action openBlackjack)
+    internal HomeScreen(IReadOnlyList<Table> tables, Action<Table> openTable, Func<Table?> followed, Action openBlackjack,
+                        Action openBingo, Action openPoker)
     {
         _tables = tables;
         _openTable = openTable;
         _followed = followed;
         _openBlackjack = openBlackjack;
+        _openBingo = openBingo;
+        _openPoker = openPoker;
     }
 
     internal int Page { get; private set; }
@@ -97,7 +102,9 @@ internal sealed class HomeScreen
                 ImGui.Dummy(new Vector2(0f, ctx.Px(6f)));
                 VgUi.Wrapped(ctx, "Start posts the game. Tell reminds the next player. Nothing posts automatically.", VgArt.Hint, w);
                 ImGui.Dummy(new Vector2(0f, ctx.Px(6f)));
-                VgUi.Wrapped(ctx, "Blackjack is dealt by the app and needs a signed-in phone. Bingo and Poker are previews.", VgArt.Hint, w);
+                VgUi.Wrapped(ctx, "Blackjack and Poker are dealt by the app and need a signed-in phone.", VgArt.Hint, w);
+                ImGui.Dummy(new Vector2(0f, ctx.Px(6f)));
+                VgUi.Wrapped(ctx, "In Bingo, every player needs the app.", VgArt.Hint, w);
                 ImGui.Dummy(new Vector2(0f, ctx.Px(10f)));
                 close = VgUi.Button(ctx, "Close", w, primary: true);
             }, panelColor: VgArt.PanelFill, borderColor: VgArt.MutedAccent,
@@ -140,8 +147,14 @@ internal sealed class HomeScreen
             {
                 _openBlackjack();
             }
-            DrawCard(ctx, "##vgBingo", "bingo", width, false, false);
-            DrawCard(ctx, "##vgPoker", "poker", width, false, false);
+            if (DrawCard(ctx, "##vgBingo", "bingo", width, false, true))
+            {
+                _openBingo();
+            }
+            if (DrawCard(ctx, "##vgPoker", "poker", width, false, true))
+            {
+                _openPoker();
+            }
         }
         ImGui.Dummy(new Vector2(0f, ctx.Px(12f)));
     }
@@ -270,10 +283,11 @@ internal sealed class HomeScreen
     internal static string ArtFor(string code) => code switch
     {
         "DR" => "death-roll", "CF" => "coin-flip", "HL" => "higher-lower",
-        "RR" => "roulette", "BR" => "battle-royale", _ => "home-header",
+        "RR" => "roulette", "BR" => "battle-royale", "BJ" => "blackjack", "BG" => "bingo", "PK" => "poker",
+        _ => "home-header",
     };
 
-    private static (string Source, float Top, float Bottom) CardRegion(string art) => art switch
+    internal static (string Source, float Top, float Bottom) CardRegion(string art) => art switch
     {
         "death-roll" => ("home-gamba", 486f / 1683f, 675f / 1683f),
         "coin-flip" => ("home-gamba", 691f / 1683f, 881f / 1683f),
@@ -286,7 +300,12 @@ internal sealed class HomeScreen
         _ => ("home-gamba", 486f / 1683f, 675f / 1683f),
     };
 
-    internal static string NameKey(string code) =>
-        code == "BJ" ? "os.venuegames_blackjack" : "os.venuegames_game_" + code.ToLowerInvariant();
+    internal static string NameKey(string code) => code switch
+    {
+        "BJ" => "os.venuegames_blackjack",
+        "BG" => "os.venuegames_bingo",
+        "PK" => "os.venuegames_poker",
+        _ => "os.venuegames_game_" + code.ToLowerInvariant(),
+    };
 
 }

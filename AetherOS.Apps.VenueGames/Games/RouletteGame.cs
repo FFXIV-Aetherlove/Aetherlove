@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Numerics;
 using System.Text.RegularExpressions;
 using AetherOS.Apps.VenueGames.Engine;
 using AetherOS.Apps.VenueGames.Ui;
@@ -19,6 +20,8 @@ internal sealed partial class RouletteGame : VenueGame
     private int _mode = 1;
     private int _startLoaded = 1;
     private int _loaded;
+    private string? _lastShot;
+    private bool _lastShotKilled;
 
     internal override string Title => "Russian Roulette";
 
@@ -75,9 +78,13 @@ internal sealed partial class RouletteGame : VenueGame
         }
     }
 
+    internal override string TellText => Table.Notice ?? (_lastShot is { } shot ? $"{shot} {Prompt}" : Prompt);
+
     protected override void OnStart()
     {
         _loaded = _startLoaded;
+        _lastShot = null;
+        _lastShotKilled = false;
     }
 
     protected override void OnNewRound()
@@ -101,22 +108,26 @@ internal sealed partial class RouletteGame : VenueGame
         }
         if (roll.Value > _loaded)
         {
+            _lastShot = $"Click. {p.Name} is still alive.";
+            _lastShotKilled = false;
             AdvanceTurn();
-            return Verdict.Ok("Click.");
+            return Verdict.Ok(_lastShot);
         }
         p.Out = true;
+        _lastShot = $"Bang! {p.Name} is dead.";
+        _lastShotKilled = true;
         if (_mode == 0)
         {
-            Finish($"Bang. {p.Name} loses Russian Roulette.");
-            return Verdict.Ok("Bang.");
+            Finish($"Bang! {p.Name} is dead and loses Russian Roulette.");
+            return Verdict.Ok(_lastShot);
         }
         if (AliveCount == 1 && FirstAlive() is { } last)
         {
             Finish($"{last.Name} is the last player standing and wins Russian Roulette.");
-            return Verdict.Ok($"Bang. {p.Name} is out.");
+            return Verdict.Ok(_lastShot);
         }
         AdvanceTurn();
-        return Verdict.Ok($"Bang. {p.Name} is out.");
+        return Verdict.Ok(_lastShot);
     }
 
     private static string LoadedText(int loaded) => loaded == 1 ? "1" : $"1 to {loaded}";
@@ -130,6 +141,14 @@ internal sealed partial class RouletteGame : VenueGame
 
     internal override void DrawBoard(OsAppContext ctx, float width)
     {
+        if (_lastShot is { } shot)
+        {
+            using (ctx.TitleFont?.Push())
+            {
+                VgUi.Wrapped(ctx, shot, _lastShotKilled ? UiColors.Danger : UiColors.Success, width);
+            }
+            ImGui.Dummy(new Vector2(0f, ctx.Px(6f)));
+        }
         VgBoard.Draw(ctx, Code, width, $"Bang on {LoadedText(_loaded)} of {Chambers}", $"{_loaded} / {Chambers}");
     }
 

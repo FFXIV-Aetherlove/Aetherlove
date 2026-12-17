@@ -142,7 +142,7 @@ internal sealed class PlayScreen
             {
                 if (VgActionButton.Draw(ctx, VgAction.Tell, $"Tell {current.Name}##vgTell", w, enabled: _poster.CanPost))
                 {
-                    _poster.ToPlayer(current, game.ChatLine(table.Notice ?? game.Prompt));
+                    _poster.ToPlayer(current, game.ChatLine(game.TellText));
                     _report(table, VenueGameEventKind.TellSent);
                 }
             }
@@ -173,10 +173,10 @@ internal sealed class PlayScreen
             {
                 var round = game.Round;
                 game.CloseRound();
-                _poster.ToTable(table, game.ChatLine($"Round {round} is closed."));
+                _poster.ToTable(table, game.ChatLine(game.RoundClosedLine(round)));
                 _report(table, VenueGameEventKind.RoundClosed);
             }
-            VgUi.Text(ctx, VgArt.Hint, "Stop ends the round. Anyone without a roll is out.");
+            VgUi.Text(ctx, VgArt.Hint, game.StopHint);
         }
         else if (game.CanOpenRound)
         {

@@ -80,13 +80,12 @@ internal sealed class BlackjackTour
                 OnboardingUi.DrawHero("venuegames_blackjack_moves", FontAwesomeIcon.HandPointer, UiText.T(ctx, "Your turn"),
                     UiText.T(ctx, "Number cards count their number. Faces count 10. An ace counts 1 or 11."), 36f);
                 Row(ctx, FontAwesomeIcon.Plus, "Hit takes another card. Stand keeps your hand.");
-                Row(ctx, FontAwesomeIcon.AngleDoubleUp, "Double puts in a second stake for exactly one more card.");
-                Row(ctx, FontAwesomeIcon.Columns, "Split turns two equal cards into two hands, with a second stake.");
+                Row(ctx, FontAwesomeIcon.Ban, "There is no double, split, surrender or insurance.");
                 break;
             default:
                 OnboardingUi.DrawHero("venuegames_blackjack_end", FontAwesomeIcon.Trophy, UiText.T(ctx, "After the round"),
                     UiText.T(ctx, "The app shows the host what to trade back to each player."), 36f);
-                Row(ctx, FontAwesomeIcon.Star, "A blackjack pays 3 to 2 at most tables. A win pays 1 to 1.");
+                Row(ctx, FontAwesomeIcon.Star, "A win pays 1 to 1. A blackjack pays more. The host sets how much.");
                 Row(ctx, FontAwesomeIcon.Equals, "A tie with the dealer is a push. You get your gil back.");
                 Row(ctx, FontAwesomeIcon.Redo, "Every new round starts with paying again.");
                 break;

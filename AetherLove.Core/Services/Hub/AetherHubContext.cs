@@ -417,6 +417,14 @@ public sealed partial class AetherHubContext
     public async Task<FlairDto[]> GetFlairCatalogAsync(CancellationToken ct = default) =>
         await (await ConnAsync(ct)).InvokeAsync<FlairDto[]>("GetFlairCatalogAsync", ct).ConfigureAwait(false);
 
+    public async Task<Shared.Housing.HousingWorldDto[]> GetHousingWorldsAsync(CancellationToken ct = default) =>
+        await (await ConnAsync(ct)).InvokeAsync<Shared.Housing.HousingWorldDto[]>("GetHousingWorlds", ct)
+            .ConfigureAwait(false);
+
+    public async Task<Shared.Housing.HousingWorldDetailDto?> GetHousingWorldAsync(int worldId, CancellationToken ct = default) =>
+        await (await ConnAsync(ct)).InvokeAsync<Shared.Housing.HousingWorldDetailDto?>("GetHousingWorld", worldId, ct)
+            .ConfigureAwait(false);
+
     public async Task<Guid> ReportUserAsync(ReportUserRequest req, CancellationToken ct = default) =>
         await (await ConnAsync(ct)).InvokeAsync<Guid>("ReportUserAsync", req, ct).ConfigureAwait(false);
 

@@ -103,6 +103,21 @@ public interface IVenueGamesHost
 
     event Action<Guid>? BlackjackClosed;
 
+    /// <summary>Calls one Poker table method on the server ("PokerDealAsync" and the rest). Null when the server
+    /// could not be reached. Runs off the draw thread; park the answer and apply it on the next frame.</summary>
+    System.Threading.Tasks.Task<AetherLove.Shared.VenueGames.PokerReplyDto?> Poker(string method, params object?[] args);
+
+    /// <summary>Closes the host's Poker table. False when the server could not be reached.</summary>
+    System.Threading.Tasks.Task<bool> PokerClose(Guid tableId);
+
+    /// <summary>The server's Poker pushes, this phone's own copy of the table, raised on a network thread.</summary>
+    event Action<AetherLove.Shared.VenueGames.PokerTableDto>? PokerChanged;
+
+    event Action<Guid>? PokerClosed;
+
     /// <summary>The server connection came back; a phone at a table asks for it again.</summary>
     event Action? ServerReconnected;
+
+    /// <summary>Set by the app; the host draws it outside the phone while the phone is on.</summary>
+    IVenueGamesOverlay? Overlay { get; set; }
 }

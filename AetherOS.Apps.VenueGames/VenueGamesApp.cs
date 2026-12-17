@@ -39,6 +39,8 @@ public sealed partial class VenueGamesApp : IAetherApp
         Helper,
         ChatCheck,
         Blackjack,
+        Bingo,
+        Poker,
     }
 
     private readonly Func<string> _name;
@@ -53,9 +55,12 @@ public sealed partial class VenueGamesApp : IAetherApp
     private readonly HelperScreen _helper;
     private readonly ChatCheckScreen _chatCheck;
     private readonly BlackjackScreen _blackjack;
+    private readonly BingoScreen _bingo;
     private readonly object _inviteLock = new();
     private View _view = View.Home;
     private Table? _active;
+    private bool _setupOverflows;
+    private bool _setupHasMore;
     private Table? _followed;
     private Invite? _invite;
     private VenueJoinSource _joinVia;
@@ -124,8 +129,10 @@ public sealed partial class VenueGamesApp : IAetherApp
         ];
         var post = new PostSettings(caps.Storage("venuegames"));
         var poster = new ChatPoster(host);
-        _home = new HomeScreen(_tables, OpenTable, () => _followed, OpenBlackjack);
+        _home = new HomeScreen(_tables, OpenTable, () => _followed, OpenBlackjack, OpenBingo, OpenPoker);
         _blackjack = new BlackjackScreen(host, caps.Storage("venuegames"));
+        _bingo = new BingoScreen(host, caps.Storage("venuegames"));
+        _poker = new PokerScreen(host, caps.Storage("venuegames"));
         _setup = new SetupScreen(host, post, poster, (t, kind) => _usage.Table(t, kind), ClaimedBy);
         _play = new PlayScreen(host, poster, LeaveFollowed, (t, kind) => _usage.Table(t, kind));
         _helper = new HelperScreen(host, _recent, () => _usage.App(VenueGameEventKind.HelperRoll));
@@ -162,7 +169,8 @@ public sealed partial class VenueGamesApp : IAetherApp
         ["lastLog"] = _active is { Log.Count: > 0 } t ? t.Log[^1].Text : "",
         ["log"] = _active is { } logged ? string.Join(" | ", logged.Log.Select(e => e.Text)) : "",
         ["invite"] = _invite is { } waiting ? $"{waiting.Host}:{waiting.Code}" : "",
-    }.Concat(_blackjack.DebugState).ToDictionary(pair => pair.Key, pair => pair.Value);
+    }.Concat(_blackjack.DebugState).Concat(_bingo.DebugState).Concat(_poker.DebugState)
+        .ToDictionary(pair => pair.Key, pair => pair.Value);
 
     public void Open()
     {
@@ -239,6 +247,8 @@ public sealed partial class VenueGamesApp : IAetherApp
             View.Helper => "Roll helper",
             View.ChatCheck => "Chat check",
             View.Blackjack => ctx.Localize("os.venuegames_blackjack"),
+            View.Bingo => ctx.Localize("os.venuegames_bingo"),
+            View.Poker => ctx.Localize("os.venuegames_poker"),
             _ => Name,
         };
         var home = _view == View.Home;
@@ -253,7 +263,9 @@ public sealed partial class VenueGamesApp : IAetherApp
             .Push(ImGuiCol.ScrollbarGrab, VgArt.MutedAccent)
             .Push(ImGuiCol.ScrollbarGrabHovered, VgArt.Accent)
             .Push(ImGuiCol.ScrollbarGrabActive, VgArt.Body);
-        var bodyHeight = MathF.Max(ctx.Px(100f), ImGui.GetContentRegionAvail().Y -
+        var setup = _view == View.Table && _active is { Game.Running: false, Game.Finished: false };
+        var cueStrip = setup && _setupOverflows ? ctx.Px(VgUi.ScrollCueStrip) : 0f;
+        var bodyHeight = MathF.Max(ctx.Px(100f), ImGui.GetContentRegionAvail().Y - cueStrip -
             (home ? HomeScreen.FooterHeight(ImGui.GetWindowSize().X) : 0f));
         using (var body = ImRaii.Child("##vgBody", new Vector2(0f, bodyHeight), false))
         {
@@ -266,6 +278,9 @@ public sealed partial class VenueGamesApp : IAetherApp
                         break;
                     case View.Table when _active is not null:
                         _setup.Draw(ctx, _active);
+                        var max = ImGui.GetScrollMaxY();
+                        _setupOverflows = max > 0f;
+                        _setupHasMore = ImGui.GetScrollY() < max - ctx.Px(4f);
                         break;
                     case View.Helper:
                         _helper.Draw(ctx);
@@ -273,12 +288,18 @@ public sealed partial class VenueGamesApp : IAetherApp
                     case View.ChatCheck:
                         _chatCheck.Draw(ctx);
                         break;
-                    case View.Blackjack when !ctx.Capabilities.Assets.IsReady(AssetPacks.VenueGamesCards):
+                    case View.Blackjack or View.Poker when !ctx.Capabilities.Assets.IsReady(AssetPacks.VenueGamesCards):
                         DrawAssetsPendingCard(AssetPacks.VenueGamesCards, ctx.Capabilities.Assets.Progress(AssetPacks.VenueGamesCards),
                             ctx.ReduceMotion);
                         break;
                     case View.Blackjack:
                         _blackjack.Draw(ctx);
+                        break;
+                    case View.Bingo:
+                        _bingo.Draw(ctx);
+                        break;
+                    case View.Poker:
+                        _poker.Draw(ctx);
                         break;
                     default:
                         _home.Draw(ctx, _active);
@@ -287,11 +308,21 @@ public sealed partial class VenueGamesApp : IAetherApp
             }
         }
 
+        if (cueStrip > 0f && _setupHasMore)
+        {
+            var at = ImGui.GetCursorScreenPos();
+            VgUi.ScrollCue(ctx, new Vector2(ImGui.GetWindowPos().X + ImGui.GetWindowSize().X * 0.5f, at.Y + cueStrip * 0.5f));
+        }
+
         if (home)
         {
             _home.DrawFooter(ctx);
         }
 
+        if (_view == View.Bingo)
+        {
+            _bingo.DrawOverlay(ctx, origin, pageSize);
+        }
         if (invite is not null)
         {
             DrawInvite(ctx, invite, origin, pageSize);
@@ -487,6 +518,22 @@ public sealed partial class VenueGamesApp : IAetherApp
             }
             return;
         }
+        if (msg is { Code: BingoProtocol.Code })
+        {
+            if (!fromMe)
+            {
+                OnBingoLine(line);
+            }
+            return;
+        }
+        if (msg is { Code: PokerCode })
+        {
+            if (!fromMe)
+            {
+                OnPokerLine(line, msg);
+            }
+            return;
+        }
         if (msg is not null && !TrackClaim(line, msg, fromMe))
         {
             return;
@@ -677,7 +724,8 @@ public sealed partial class VenueGamesApp : IAetherApp
         Invite? withdrawn = null;
         lock (_inviteLock)
         {
-            if (_invite is not { } pending || pending.Code == BlackjackCode || roll.Utc < pending.PostedUtc
+            if (_invite is not { } pending || ServerDealt(pending.Code) || pending.Code == BingoProtocol.Code
+                || roll.Utc < pending.PostedUtc
                 || (!pending.Open && !pending.Lists(roll.Name)))
             {
                 return;
@@ -733,9 +781,17 @@ public sealed partial class VenueGamesApp : IAetherApp
                     VgUi.Wrapped(ctx, $"Do you want to join {invite.Host}'s {title}?", VgArt.Accent, w);
                 }
                 ImGui.Dummy(new Vector2(0f, ctx.Px(4f)));
-                if (invite.Code == BlackjackCode)
+                if (invite.Code == BingoProtocol.Code)
+                {
+                    DrawBingoInviteText(ctx, invite, w);
+                }
+                else if (invite.Code == BlackjackCode)
                 {
                     VgUi.Wrapped(ctx, "The app deals the cards. Trade the hand's gil to the host before each round.", VgArt.Body, w);
+                }
+                else if (invite.Code == PokerCode)
+                {
+                    VgUi.Wrapped(ctx, "The app deals the cards. Trade the buy-in to the host to get your chips.", VgArt.Body, w);
                 }
                 else if (invite.Open)
                 {
@@ -781,10 +837,22 @@ public sealed partial class VenueGamesApp : IAetherApp
     /// queue's copies of those rolls are then too old to count twice.</summary>
     private void Join(Invite invite, VenueJoinSource via)
     {
+        if (invite.Code == BingoProtocol.Code)
+        {
+            JoinBingo(invite);
+            return;
+        }
         if (invite.Code == BlackjackCode)
         {
             _blackjack.JoinFromInvite(invite.Descriptor);
             _view = View.Blackjack;
+            _shell.DismissByTag(InviteTag);
+            return;
+        }
+        if (invite.Code == PokerCode)
+        {
+            _poker.JoinFromInvite(invite.Descriptor);
+            _view = View.Poker;
             _shell.DismissByTag(InviteTag);
             return;
         }

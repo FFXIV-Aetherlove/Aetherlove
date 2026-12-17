@@ -40,6 +40,7 @@ public static class LineArtDispatch
         ("kindle", 24),
         ("fizz", 25),
         ("glisten", 26),
+        ("reindeer", 27),
     ];
 
     /// <summary>Which drawn shell a skin key maps to, or 0 for one that is still a sheet.</summary>
@@ -83,6 +84,7 @@ public static class LineArtDispatch
         24 => KindleLineArt.Stuff,
         25 => FizzLineArt.Stuff,
         26 => GlistenLineArt.Stuff,
+        27 => CreatureLineArt.StuffFor(shell),
         _ => WispLineArt.Stuff,
     };
 
@@ -114,6 +116,7 @@ public static class LineArtDispatch
             24 => KindleLineArt.PoseAt(prev, cell, next, after, phase),
             25 => FizzLineArt.PoseAt(prev, cell, next, after, phase),
             26 => GlistenLineArt.PoseAt(prev, cell, next, after, phase),
+            27 => CreatureLineArt.PoseAt(shell, prev, cell, next, after, phase),
             _ => WispLineArt.PoseAt(prev, cell, next, after, phase),
         };
 
@@ -148,6 +151,7 @@ public static class LineArtDispatch
             24 => KindleLineArt.FaceAt(cell, next, phase),
             25 => FizzLineArt.FaceAt(cell, next, phase),
             26 => GlistenLineArt.FaceAt(cell, next, phase),
+            27 => CreatureLineArt.FaceAt(shell, cell, next, phase),
             _ => WispLineArt.FaceAt(cell, next, phase),
         };
 
@@ -179,6 +183,7 @@ public static class LineArtDispatch
             24 => KindleLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
             25 => FizzLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
             26 => GlistenLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
+            27 => CreatureLineArt.WithAmbient(shell, target, frames, beat, out clipDrives, out driven),
             _ => WispLineArt.WithAmbient(target, frames, beat, out clipDrives, out driven),
         };
 
@@ -215,6 +220,7 @@ public static class LineArtDispatch
             24 => KindleLineArt.Pin(name, kind, rest, ch),
             25 => FizzLineArt.Pin(name, kind, rest, ch),
             26 => GlistenLineArt.Pin(name, kind, rest, ch),
+            27 => CreatureLineArt.Pin(shell, name, kind, rest, ch),
             _ => WispLineArt.Pin(name, kind, rest, ch),
         };
     }
@@ -324,6 +330,10 @@ public static class LineArtDispatch
                 break;
             case 26:
                 GlistenLineArt.Draw(canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
+                    bodyCol, accentCol, eyeCol, ink, outer, flip);
+                break;
+            case 27:
+                CreatureLineArt.Draw(shell, canvas, dl, bottomCentre, displaySize, body, trim, eye, blush,
                     bodyCol, accentCol, eyeCol, ink, outer, flip);
                 break;
             default:

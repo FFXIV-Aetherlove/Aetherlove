@@ -64,5 +64,6 @@ public sealed class AccessoryPieceDef
         && (Motion != "tail" || Anchor == "tail");
 
     public bool DrawsBehind(AccessoryDef accessory, AtlasManifest manifest) =>
-        !(Motion == "ear" && manifest.EarsFront) && (Behind ?? accessory.Behind);
+        !(Motion == "ear" && manifest.EarsFront)
+        && (manifest.BehindFor(accessory.Slot, accessory.Name) ?? Behind ?? accessory.Behind);
 }

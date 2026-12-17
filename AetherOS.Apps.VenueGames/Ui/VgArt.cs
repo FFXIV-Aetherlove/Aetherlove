@@ -30,8 +30,22 @@ internal static class VgArt
         return language is "de" or "es" or "fr" or "pt" or "ru" ? language : "en";
     }
 
+    /// <summary>A game's header art. The server-dealt card games have no header of their own and draw their
+    /// Multiplayer card instead.</summary>
     internal static float GameHeader(OsAppContext ctx, string art, Vector2 at, float width)
     {
+        if (art is "blackjack" or "bingo" or "poker")
+        {
+            var (source, cardTop, cardBottom) = Screens.HomeScreen.CardRegion(art);
+            var cardHeight = width * (cardBottom - cardTop) * 1683f / 872f;
+            if (!ImageRegion(ctx, $"{source}-{Language(ctx)}", at, new Vector2(width, cardHeight),
+                    new Vector2(32f / 935f, cardTop), new Vector2(904f / 935f, cardBottom), $"{source}-en"))
+            {
+                FallbackTitle(ctx, ctx.Localize(TitleKey(art)), at + new Vector2(ctx.Px(16f), 0f),
+                    new Vector2(width - ctx.Px(32f), cardHeight));
+            }
+            return cardHeight;
+        }
         var (top, bottom) = art switch
         {
             "coin-flip" => (306f, 595f),

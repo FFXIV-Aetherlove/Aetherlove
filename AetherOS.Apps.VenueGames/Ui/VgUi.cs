@@ -103,8 +103,10 @@ internal static class VgUi
         for (var i = 0; i < labels.Length; i++)
         {
             var tl = start + new Vector2(i % columns * (w + gap), i / columns * (h + gap));
+            var lastAlone = labels.Length % columns == 1 && i == labels.Length - 1 && i > 0;
+            var itemW = lastAlone ? width : w;
             ImGui.SetCursorScreenPos(tl);
-            if (ImGui.InvisibleButton($"##{id}{i}", new Vector2(w, h)) && index != i)
+            if (ImGui.InvisibleButton($"##{id}{i}", new Vector2(itemW, h)) && index != i)
             {
                 index = i;
                 changed = true;
@@ -116,18 +118,33 @@ internal static class VgUi
             }
             var on = index == i;
             var fill = on ? hovered ? VgArt.AccentHover : VgArt.Accent : hovered ? VgArt.PanelHover : VgArt.InputFill;
-            dl.AddRectFilled(tl, tl + new Vector2(w, h), ImGui.GetColorU32(fill), ctx.Px(8f));
-            dl.AddRect(tl, tl + new Vector2(w, h), ImGui.GetColorU32(hovered ? VgArt.AccentHover : VgArt.Accent),
+            dl.AddRectFilled(tl, tl + new Vector2(itemW, h), ImGui.GetColorU32(fill), ctx.Px(8f));
+            dl.AddRect(tl, tl + new Vector2(itemW, h), ImGui.GetColorU32(hovered ? VgArt.AccentHover : VgArt.Accent),
                 ctx.Px(8f), ImDrawFlags.None, ctx.Px(1f));
             var sz = ImGui.CalcTextSize(captions[i], false, textWidth);
             dl.AddText(ImGui.GetFont(), ImGui.GetFontSize(),
-                tl + new Vector2(MathF.Max(ctx.Px(10f), (w - sz.X) * 0.5f), (h - sz.Y) * 0.5f),
+                tl + new Vector2(MathF.Max(ctx.Px(10f), (itemW - sz.X) * 0.5f), (h - sz.Y) * 0.5f),
                 ImGui.GetColorU32(on ? VgArt.OnGold : VgArt.Body), captions[i], textWidth);
         }
         var rows = (labels.Length + columns - 1) / columns;
         ImGui.SetCursorScreenPos(new Vector2(start.X, start.Y + rows * h + (rows - 1) * gap));
         ImGui.Dummy(new Vector2(0f, ctx.Px(4f)));
         return changed;
+    }
+
+    /// <summary>Design height of the strip under a scrolling page that holds <see cref="ScrollCue"/>.</summary>
+    internal const float ScrollCueStrip = 40f;
+
+    /// <summary>A circled down chevron that says more of the page sits below. Drawn in its own strip under the
+    /// scrolling page, never over it, so it cannot hide the page's last lines.</summary>
+    internal static void ScrollCue(OsAppContext ctx, Vector2 center)
+    {
+        var dl = ImGui.GetWindowDrawList();
+        var radius = ctx.Px(15f);
+        dl.AddCircleFilled(center, radius, ImGui.GetColorU32(VgArt.PanelFill));
+        dl.AddCircle(center, radius, ImGui.GetColorU32(VgArt.Accent), 0, ctx.Px(1.5f));
+        IconDraw.AddCentered(dl, FontAwesomeIcon.ChevronDown, radius * 0.9f, center + new Vector2(0f, ctx.Px(1f)),
+            ImGui.GetColorU32(VgArt.Accent));
     }
 
     /// <summary>A labelled whole-number field clamped to a range.</summary>

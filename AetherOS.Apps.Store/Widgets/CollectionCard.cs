@@ -228,16 +228,19 @@ internal static class CollectionCard
             ? Loc.T("os.store_owned")
             : inCart
                 ? Loc.T("os.store_in_cart")
-                : product.DiscountedPriceSparks.ToString("N0");
+                : product.PriceSparks == 0
+                    ? Loc.T("os.store_price_free")
+                    : product.DiscountedPriceSparks.ToString("N0");
         var enabled = !owned && !inCart;
         dl.AddRectFilled(tl, tl + new Vector2(w, h),
             enabled ? OsDrawShared.White(hovered ? 0.22f : 0.14f) : OsDrawShared.White(0.06f), h * 0.5f);
 
         var labelSz = ImGui.CalcTextSize(label);
-        var iconPx = enabled ? Px(10f) : 0f;
-        var gap = enabled ? Px(3f) : 0f;
+        var bolt = enabled && product.PriceSparks != 0;
+        var iconPx = bolt ? Px(10f) : 0f;
+        var gap = bolt ? Px(3f) : 0f;
         var startX = tl.X + (w - labelSz.X - iconPx - gap) * 0.5f;
-        if (enabled)
+        if (bolt)
         {
             IconDraw.AddCentered(dl, FontAwesomeIcon.Bolt, iconPx,
                 new Vector2(startX + iconPx * 0.5f, tl.Y + h * 0.5f), ImGui.GetColorU32(StoreChips.GoldColor));

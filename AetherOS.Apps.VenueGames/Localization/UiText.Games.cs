@@ -129,7 +129,8 @@ internal static partial class UiText
         var translate = key switch
         {
             "os.venuegames_ui_rules_br_low" or "os.venuegames_ui_rules_br_high" or
-            "os.venuegames_ui_rules_br_bottom" or "os.venuegames_ui_rules_br_closest" => index == 0,
+            "os.venuegames_ui_rules_br_bottom" or "os.venuegames_ui_rules_br_closest" or
+            "os.venuegames_ui_rules_br_highlow" => index == 0,
             "os.venuegames_ui_prompt_coin_roll" or "os.venuegames_ui_wrong_roll" or
             "os.venuegames_ui_log_call" => index == 1,
             "os.venuegames_ui_prompt_hl_roll" => index == 2,

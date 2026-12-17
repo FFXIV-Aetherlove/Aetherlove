@@ -65,16 +65,56 @@ public sealed partial class VenueGamesHostService : IVenueGamesHost, IDisposable
 
     private readonly Services.VenueGames.BlackjackPushes _blackjack;
 
-    public VenueGamesHostService(AetherHubContext hub, Services.VenueGames.BlackjackPushes blackjack)
+    private readonly Services.VenueGames.PokerPushes _poker;
+
+    public VenueGamesHostService(AetherHubContext hub, Services.VenueGames.BlackjackPushes blackjack, Services.VenueGames.PokerPushes poker)
     {
         _hub = hub;
         _blackjack = blackjack;
+        _poker = poker;
         blackjack.TableChanged += OnBlackjackTable;
         blackjack.TableClosed += OnBlackjackClosed;
         blackjack.Reconnected += OnReconnected;
+        poker.TableChanged += OnPokerTable;
+        poker.TableClosed += OnPokerClosed;
         Plugin.ChatGui.ChatMessage += OnChatMessage;
         Plugin.Framework.Update += OnTick;
     }
+
+    public event Action<PokerTableDto>? PokerChanged;
+
+    public event Action<Guid>? PokerClosed;
+
+    public async Task<PokerReplyDto?> Poker(string method, params object?[] args)
+    {
+        try
+        {
+            return await _hub.PokerAsync(method, args).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "[VenueGames] {Method} failed.", method);
+            return null;
+        }
+    }
+
+    public async Task<bool> PokerClose(Guid tableId)
+    {
+        try
+        {
+            await _hub.PokerCloseAsync(tableId).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "[VenueGames] Closing the Poker table failed.");
+            return false;
+        }
+    }
+
+    private void OnPokerTable(PokerTableDto table) => PokerChanged?.Invoke(table);
+
+    private void OnPokerClosed(Guid tableId) => PokerClosed?.Invoke(tableId);
 
     public event Action<BlackjackTableDto>? BlackjackChanged;
 
@@ -83,6 +123,8 @@ public sealed partial class VenueGamesHostService : IVenueGamesHost, IDisposable
     public event Action? ServerReconnected;
 
     public bool ServerConnected => _hub.IsConnected;
+
+    public IVenueGamesOverlay? Overlay { get; set; }
 
     public async Task<BlackjackReplyDto?> Blackjack(string method, params object?[] args)
     {
@@ -222,6 +264,8 @@ public sealed partial class VenueGamesHostService : IVenueGamesHost, IDisposable
         _blackjack.TableChanged -= OnBlackjackTable;
         _blackjack.TableClosed -= OnBlackjackClosed;
         _blackjack.Reconnected -= OnReconnected;
+        _poker.TableChanged -= OnPokerTable;
+        _poker.TableClosed -= OnPokerClosed;
     }
 
     private void OnTick(Dalamud.Plugin.Services.IFramework framework)

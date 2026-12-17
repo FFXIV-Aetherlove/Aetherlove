@@ -90,15 +90,16 @@ public sealed class PetCatalogue
         }
     }
 
-    /// <summary>A palette or worn accessory's store ref is its slugified name; the arms carry
-    /// job-coded refs the seed invented, resolved through the table below.</summary>
+    /// <summary>A palette or worn accessory's store ref is its slugified name, unless
+    /// <see cref="WornRefs"/> names it; the arms carry job-coded refs the seed invented, resolved
+    /// through <see cref="ArmsRefs"/>.</summary>
     private static string RefFor(AccessoryDef def)
     {
         if (def.Slot == AccessoryDef.ArmsSlot)
         {
             return ArmsRefs.TryGetValue(def.Name, out var armRef) ? armRef : "";
         }
-        return Slugify(def.Name);
+        return WornRefs.TryGetValue(def.Name, out var wornRef) ? wornRef : Slugify(def.Name);
     }
 
     private static string Slugify(string name)
@@ -125,10 +126,60 @@ public sealed class PetCatalogue
         return new string(chars.ToArray());
     }
 
+    /// <summary>Worn def name to store ref, for the Christmas items whose refs are Yumi Mobile's
+    /// (<c>xmas-*</c>) and so cannot be their names' slugs. The defs carry the store's English
+    /// names because the wardrobe shows a def's name.</summary>
+    private static readonly Dictionary<string, string> WornRefs = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Crown x red bow"] = "xmas-holly-wreath-crown-a",
+        ["Crown x gold bells"] = "xmas-holly-wreath-crown-c",
+        ["Light crown x warm white"] = "xmas-light-crown-b",
+        ["Light crown x red and green"] = "xmas-light-crown-c",
+        ["Antlers x soft"] = "xmas-reindeer-antlers-headband-a",
+        ["Antlers x holly"] = "xmas-reindeer-antlers-headband-c",
+        ["Pompoms x 3"] = "xmas-snowball-pompom-headband-b",
+        ["Pompoms x posts"] = "xmas-snowball-pompom-headband-c",
+        ["Mistletoe band"] = "xmas-mistletoe-headband-a",
+        ["Bauble band"] = "xmas-bauble-headband-a",
+        ["Tree star"] = "xmas-tree-topper-star-a",
+        ["Santa hat"] = "xmas-santa-hat-c",
+        ["Elf hat x green"] = "xmas-elf-hat-a",
+        ["Elf hat x spiral"] = "xmas-elf-hat-c",
+        ["Winter hat x trees"] = "xmas-cosy-winter-hat-a",
+        ["Winter hat x snowflakes"] = "xmas-cosy-winter-hat-b",
+        ["Winter hat x red knit"] = "xmas-cosy-winter-hat-c",
+        ["Reindeer nose"] = "xmas-red-reindeer-nose-a",
+        ["Bauble nose x green"] = "xmas-bauble-nose-b",
+        ["Bauble nose x gold"] = "xmas-bauble-nose-c",
+        ["Carrot nose"] = "xmas-carrot-nose-a",
+        ["Tree nose"] = "xmas-christmas-tree-nose-a",
+        ["Grumpy brows"] = "xmas-grumpy-green-eyebrows-c",
+        ["Elf ears"] = "xmas-elf-ears-b",
+        ["Reindeer ears x plain"] = "xmas-reindeer-ears-antlers-a",
+        ["Reindeer ears x bells"] = "xmas-reindeer-ears-antlers-b",
+        ["Reindeer ears x holly"] = "xmas-reindeer-ears-antlers-c",
+        ["Reindeer tail"] = "xmas-reindeer-tail-c",
+    };
+
     /// <summary>Arms def name to store ref, the client twin of the server's seed table. The two
     /// must agree ref for ref or an owned weapon renders as nothing.</summary>
     private static readonly Dictionary<string, string> ArmsRefs = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["Snowball"] = "xmas-snowball-a",
+        ["Mitten x red"] = "xmas-cosy-mitten-a",
+        ["Mitten x green"] = "xmas-cosy-mitten-b",
+        ["Mitten x stripes"] = "xmas-cosy-mitten-c",
+        ["Present"] = "xmas-christmas-present-c",
+        ["Cocoa x red"] = "xmas-hot-chocolate-a",
+        ["Cocoa x green"] = "xmas-hot-chocolate-b",
+        ["Cocoa x cream"] = "xmas-hot-chocolate-c",
+        ["Snow globe x tree"] = "xmas-snow-globe-a",
+        ["Snow globe x snowman"] = "xmas-snow-globe-b",
+        ["Snow globe x cottage"] = "xmas-snow-globe-c",
+        ["Mistletoe"] = "xmas-mistletoe-sprig-b",
+        ["Bauble x red"] = "xmas-christmas-bauble-a",
+        ["Bauble x stripes"] = "xmas-christmas-bauble-b",
+        ["Bauble x snowflake"] = "xmas-christmas-bauble-c",
         ["Pactmaker Shield"] = "arm-pactmaker-shield",
         ["Calling Horn"] = "arm-calling-horn",
         ["Kornago Gourd"] = "arm-kornago-gourd",

@@ -808,7 +808,7 @@ internal sealed class WardrobeScreen(IAetherlingHost host, PetRuntime pet)
         DrawShellRow(ctx, "", ctx.Localize("os.aetherling_shell_trueform"));
         foreach (var def in OwnedShells())
         {
-            DrawShellRow(ctx, def.Ref, def.Name);
+            DrawShellRow(ctx, def.Ref, def.Label(ctx.Localize));
         }
     }
 

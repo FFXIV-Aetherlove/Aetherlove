@@ -30,6 +30,9 @@ internal sealed class DetailScreen(
     private int _generation;
     private int _quantity = 1;
     private double _inCartFlashStamp = -10.0;
+
+    /// <summary>The product on the page, or null while it loads.</summary>
+    internal StoreProductDto? Product => _product;
     private double _boltFlightStamp = -10.0;
     private StoreProductDto[] _related = [];
     private int _relatedGeneration;

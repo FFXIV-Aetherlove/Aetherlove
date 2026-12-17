@@ -191,6 +191,7 @@ public sealed class AetherlingDebugWindow : Window
         ("kindlev1", "Kindle"),
         ("fizzv1", "Fizz"),
         ("glistenv1", "Glisten"),
+        ("reindeerv1", "Reindeer"),
     ];
 
     private static void DrawShellOverride(AetherlingDto? core)
